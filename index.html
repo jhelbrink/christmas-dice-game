@@ -11,7 +11,7 @@
     font-family: system-ui, sans-serif; color: #fff; margin: 0; padding: 1rem; min-height: 100vh;
     background: radial-gradient(ellipse at top, #1d6b50, var(--dark) 70%) fixed; overflow-x: hidden;
   }
-  main { max-width: 960px; margin: auto; position: relative; z-index: 1; }
+  main { max-width: 1200px; margin: auto; position: relative; z-index: 1; }
   h1 { text-align: center; font-family: Georgia, serif; font-size: 2.6rem; margin: .5rem 0 1rem;
        text-shadow: 0 0 12px rgba(255, 209, 102, .6); }
   h2 { margin-top: 0; font-family: Georgia, serif; }
@@ -46,17 +46,27 @@
   #auto[aria-pressed=true] { background: rgba(255, 209, 102, .25); outline: 2px solid var(--gold); }
   .actions { display: flex; gap: .6rem; justify-content: center; flex-wrap: wrap; }
 
-  /* Board */
-  .board { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+  /* Board: die on the left, player cards on the right so steals never need scrolling */
+  .play { display: grid; grid-template-columns: minmax(320px, 1fr) 1.3fr; gap: 1.5rem; align-items: start; }
+  @media (max-width: 800px) { .play { grid-template-columns: 1fr; } }
+  .board { display: flex; flex-direction: column; align-items: center; gap: .8rem; }
+  #log { list-style: none; margin: 0; padding: 0; width: 100%; max-width: 380px; font-size: .9rem; min-height: 9rem; }
+  #log li { padding: .25rem .6rem; border-left: 2px solid rgba(255, 255, 255, .25); color: rgba(255, 255, 255, .75); }
+  #log li:first-child { color: #fff; }
+  #timesUp { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; cursor: pointer;
+             background: rgba(120, 10, 20, .88); text-align: center; animation: pop .4s ease-out; }
+  #timesUp b { display: block; font-family: Georgia, serif; font-size: clamp(3rem, 12vw, 8rem); animation: shake .15s 8; }
+  @keyframes shake { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
   #status { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: center; }
   .pill { background: rgba(0, 0, 0, .3); padding: .3rem .9rem; border-radius: 999px; font-weight: 600; }
   #hourglass { animation: pulse 1.5s infinite; }
-  #turn { font-size: 1.4rem; font-family: Georgia, serif; }
-  #msg { text-align: center; font-size: 1.25rem; min-height: 1.6em; font-weight: 600; }
+  #turn { font-size: 1.4rem; font-family: Georgia, serif; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #msg { text-align: center; font-size: 1.25rem; font-weight: 600; min-height: 2.6em;
+         display: flex; align-items: center; justify-content: center; }
   #msg.pop { animation: pop .4s ease-out; }
 
   /* 3D die */
-  .scene { width: 110px; height: 110px; perspective: 600px; margin: 1rem; cursor: pointer; }
+  .scene { width: 110px; height: 110px; perspective: 600px; margin: .5rem; cursor: pointer; }
   .cube {
     width: 100%; height: 100%; position: relative; transform-style: preserve-3d;
     transition: transform 1s cubic-bezier(.2, .7, .3, 1.15);
@@ -80,7 +90,7 @@
   .scene.win .face { box-shadow: inset 0 0 12px rgba(0, 0, 0, .25), 0 0 25px var(--gold); }
 
   /* Players */
-  .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2.4rem .8rem; padding-top: 1.6rem; }
+  .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1.8rem .8rem; padding-top: 1.6rem; }
   .player {
     background: rgba(0, 0, 0, .25); border-radius: 12px; padding: .8rem; border: 2px solid transparent;
     transition: transform .2s, border-color .2s;
@@ -92,26 +102,42 @@
                    box-shadow: 0 0 22px 4px rgba(255, 123, 0, .7), 0 -8px 30px rgba(214, 40, 57, .5); }
   .player.leader.stealable { animation: burn 1.2s ease-in-out infinite alternate, wiggle .5s infinite; }
   .player.leader::before, .player.leader::after {
-    content: ''; position: absolute; left: 8px; right: 8px; bottom: 100%; height: 44px; pointer-events: none;
+    content: ''; position: absolute; left: 8px; right: 8px; bottom: 100%; height: 36px; pointer-events: none;
     transform-origin: 50% 100%; filter: blur(1px); animation: flicker .35s ease-in-out infinite alternate;
     background: radial-gradient(ellipse 45% 100% at 50% 100%, #fff3b0, #ffd166 20%, #ff7b00 50%,
                 rgba(214, 40, 57, .8) 70%, transparent 72%) 0 100% / 26px 100% repeat-x;
   }
   .player.leader::after { height: 28px; background-size: 17px 100%; background-position: 8px 100%; animation-duration: .5s; animation-delay: -.2s; }
   .player.winner { border-color: var(--gold); background: rgba(255, 209, 102, .2); }
-  .player h3 { margin: 0 0 .5rem; display: flex; justify-content: space-between; font-size: 1.05rem; }
-  .count { background: var(--red); border-radius: 999px; padding: 0 .55rem; font-size: .9rem; }
+  .player h3 { margin: 0 0 .5rem; display: flex; justify-content: space-between; gap: .5rem; font-size: 1.05rem; }
+  .player h3 span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .count { flex-shrink: 0; background: var(--red); border-radius: 999px; padding: 0 .55rem; font-size: .9rem; }
+  /* Each gift is a little wrapped present: striped paper, a gold ribbon band, white tag text. */
   .gift {
-    display: inline-block; background: #fff; color: #222; border-radius: 6px; padding: 3px 8px; margin: 3px;
-    font-size: .9rem; border-left: 4px solid var(--red);
+    --paper: #e33a4b, #a81d2c;
+    display: inline-flex; align-items: center; min-height: 40px; padding: 6px 12px 6px 30px; margin: 3px;
+    border-radius: 6px; color: #fff; font-size: .95rem; font-weight: 600; text-shadow: 0 1px 1px rgba(0, 0, 0, .35);
+    background:
+      linear-gradient(90deg, transparent 12px, var(--gold) 12px 19px, transparent 19px),
+      repeating-linear-gradient(45deg, rgba(255, 255, 255, .1) 0 5px, transparent 5px 10px),
+      linear-gradient(180deg, var(--paper));
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .2), 0 2px 4px rgba(0, 0, 0, .3);
+    transition: transform .15s, box-shadow .15s;
   }
+  .gift.green { --paper: #2f9a62, #1c6b41; }
+  /* Long names wrap to two lines inside the card, then end in "…" (full name in the tooltip). */
+  .gift { max-width: calc(100% - 6px); vertical-align: top; }
+  .center-pile .gift { max-width: 220px; }
+  .gift span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+               overflow-wrap: anywhere; line-height: 1.25; }
   .gift.new { animation: drop .6s cubic-bezier(.3, 1.6, .5, 1); }
   .stealable { border-color: var(--red); animation: wiggle .5s infinite; }
-  .stealable .gift { cursor: pointer; outline: 2px dashed var(--gold); }
+  .stealable .gift, .center-pile.grabbable .gift {
+    cursor: pointer; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .2), 0 0 0 2px var(--gold), 0 0 14px rgba(255, 209, 102, .6);
+  }
   .stealable .gift:hover { transform: scale(1.1); }
   .center-pile { text-align: center; min-height: 2.4rem; max-width: 700px; }
-  .center-pile .gift { font-size: 1.05rem; padding: 6px 12px; transition: transform .15s; }
-  .center-pile.grabbable .gift { cursor: pointer; outline: 2px dashed var(--gold); animation: wiggle .5s infinite; }
+  .center-pile.grabbable .gift { animation: wiggle .5s infinite; }
   .center-pile.grabbable .gift:hover { transform: scale(1.15) translateY(-4px); }
   .hidden { display: none !important; }
 
@@ -128,7 +154,7 @@
   .stats-row { display: flex; gap: 1.5rem; flex-wrap: wrap; align-items: flex-start; }
   .stats-row > * { flex: 1; min-width: 260px; }
   .chart { position: relative; display: flex; align-items: flex-end; gap: 2px; height: 160px;
-           border-bottom: 1px solid rgba(255, 255, 255, .3); margin-top: 1.4rem; }
+           border-bottom: 1px solid rgba(255, 255, 255, .3); margin: 1.4rem 4.5rem 0 0; }
   .bar { flex: 1; position: relative; height: 100%; display: flex; align-items: flex-end; }
   .bar div { width: 100%; max-width: 36px; margin: auto auto 0; border-radius: 4px 4px 0 0;
              background: rgba(255, 255, 255, .45); transition: height .4s; }
@@ -136,8 +162,8 @@
   .bar em { position: absolute; left: 0; right: 0; text-align: center; font-style: normal; font-size: .85rem; }
   .bar:hover div { filter: brightness(1.2); }
   .expected { position: absolute; left: 0; right: 0; border-top: 1px dashed rgba(255, 255, 255, .6); pointer-events: none; }
-  .expected span { position: absolute; right: 0; top: -1.2rem; font-size: .75rem; color: rgba(255, 255, 255, .7); }
-  .axis { display: flex; gap: 2px; }
+  .expected span { position: absolute; left: 100%; padding-left: 6px; top: -.55rem; font-size: .75rem; color: rgba(255, 255, 255, .7); }
+  .axis { display: flex; gap: 2px; margin-right: 4.5rem; }
   .axis span { flex: 1; text-align: center; font-size: .9rem; color: rgba(255, 255, 255, .8); }
   table { width: 100%; border-collapse: collapse; font-size: .9rem; }
   th, td { padding: .35rem .4rem; text-align: right; border-bottom: 1px solid rgba(255, 255, 255, .1); }
@@ -187,7 +213,7 @@ Puzzle</textarea></label>
   <div class="actions"><button id="start">Start game ✨</button></div>
 </section>
 
-<section id="game" class="hidden">
+<section id="game" class="hidden play">
   <div class="board">
     <div id="status"></div>
     <div class="center-pile" id="center"></div>
@@ -203,12 +229,12 @@ Puzzle</textarea></label>
       <button id="export" class="gold hidden">⬇ Export standings (.csv)</button>
       <button id="restart" class="secondary">Back to setup</button>
     </div>
+    <ul id="log" aria-label="Recent events"></ul>
   </div>
-</section>
-
-<section id="playersSection" class="hidden">
   <div class="players" id="playerList"></div>
 </section>
+
+<div id="timesUp" class="hidden" role="alertdialog" aria-label="Time is up"><div><b>⏰ TIME'S UP!</b><p>Tap anywhere to see the final gifts</p></div></div>
 
 <section id="statsSection" class="hidden">
   <div id="stats">
@@ -256,9 +282,17 @@ let s; // game state
 let spins = 0;
 let auto = false, autoTimer;
 let tab = 'play';
+let audio;
 
 function start() {
-  const players = lines('players'), gifts = lines('gifts');
+  const used = new Set(), gifts = lines('gifts');
+  // Number repeated names ("Puzzle", "Puzzle 2", ...) so turns and steals say who is who.
+  const players = lines('players').map(n => {
+    let name = n, k = 1;
+    while (used.has(name)) name = `${n} ${++k}`;
+    used.add(name);
+    return name;
+  });
   const wins = [...document.querySelectorAll('#winNums input:checked')].map(i => +i.value);
   const tMin = +$('tMin').value, tMax = +$('tMax').value;
   if (players.length < 2) return alert('Need at least 2 players.');
@@ -266,19 +300,23 @@ function start() {
   if (!wins.length) return alert('Pick at least one winning number.');
   if (!(tMin > 0 && tMax >= tMin)) return alert('Timer: min must be > 0 and max ≥ min.');
   s = { players: players.map(name => ({ name, gifts: [], rolls: 0, hits: 0, steals: 0, robbed: 0, peak: 0 })),
-        center: gifts.map(name => ({ name, stolen: 0 })), wins, tMin, tMax, faces: [0, 0, 0, 0, 0, 0],
-        round: 1, turn: 0, stealing: false, grabbing: false, rolling: false, over: false, timer: null, last: null };
+        center: gifts.map((name, i) => ({ name, stolen: 0, green: i % 2 === 1 })), wins, tMin, tMax, faces: [0, 0, 0, 0, 0, 0],
+        round: 1, turn: 0, log: [], stealing: false, grabbing: false, rolling: false, over: false, timer: null, last: null };
+  audio ??= new AudioContext(); // created on this click so the browser allows the end-of-game bell
   ['setup'].forEach(id => $(id).classList.add('hidden'));
   $('tabs').classList.remove('hidden');
   showTab('play');
   $('round2').classList.add('hidden');
   say('Roll a ' + wins.join(' or ') + ' to grab a gift!');
+  $('center').style.minHeight = '';
   render();
+  // Hold the full pile's height through Round 1 so the die doesn't creep up as gifts are taken.
+  $('center').style.minHeight = $('center').offsetHeight + 'px';
 }
 
 function showTab(name) {
   tab = name;
-  ['game', 'playersSection'].forEach(id => $(id).classList.toggle('hidden', name !== 'play'));
+  $('game').classList.toggle('hidden', name !== 'play');
   $('statsSection').classList.toggle('hidden', name !== 'insights');
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
 }
@@ -288,6 +326,22 @@ function say(text) {
   const m = $('msg');
   m.textContent = text;
   m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); // restart animation
+  s.log = [text, ...s.log].slice(0, 6);
+}
+
+// Alarm-clock bell: bursts of two detuned high partials with a fast decay, made with Web Audio (no files).
+function ring() {
+  const t0 = audio.currentTime;
+  for (let k = 0; k < 10; k++) {
+    for (const f of [1568, 2350]) {
+      const o = audio.createOscillator(), g = audio.createGain(), t = t0 + k * 0.18;
+      o.frequency.value = f + (k % 2) * 40;
+      g.gain.setValueAtTime(0.25, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+      o.connect(g).connect(audio.destination);
+      o.start(t); o.stop(t + 0.18);
+    }
+  }
 }
 
 function render() {
@@ -296,9 +350,11 @@ function render() {
     : s.round === 1 ? '<span class="pill">Round 1 · Claim from the center</span>'
     : '<span class="pill">Round 2 · Steal!</span><span class="pill" id="hourglass">⏳ ??:??</span>';
   $('center').innerHTML = s.round === 1
-    ? s.center.map((g, ci) => `<span class="gift" data-c="${ci}">🎁 ${esc(g.name)}</span>`).join('') || '🎉' : '';
+    ? s.center.map((g, ci) => `<span class="gift${g.green ? ' green' : ''}" data-c="${ci}" title="${esc(g.name)}"><span>${esc(g.name)}</span></span>`).join('') || '🎉' : '';
   $('center').classList.toggle('grabbable', s.grabbing);
-  $('turn').textContent = s.over ? '🏆 Final gifts' : `🎅 ${s.players[s.turn].name}'s turn`;
+  $('turn').textContent = s.over ? '🏆 Final gifts'
+    : `🎅 ${s.players[s.turn].name}'s turn, ${s.players[(s.turn + 1) % s.players.length].name} is next`;
+  $('log').innerHTML = s.log.slice(1).map(l => `<li>${esc(l)}</li>`).join('');
   $('export').classList.toggle('hidden', !s.over);
   if ((s.grabbing || s.stealing) && tab !== 'play') showTab('play'); // a pick is needed: bring the board back
   $('roll').disabled = s.over || s.stealing || s.grabbing || s.rolling || (s.round === 1 && !s.center.length);
@@ -310,9 +366,9 @@ function render() {
     ].filter(Boolean).join(' ');
     const gifts = p.gifts.map((g, gi) => {
       const isNew = s.last && s.last.p === i && s.last.g === gi ? ' new' : '';
-      return `<span class="gift${isNew}" data-p="${i}" data-g="${gi}">${esc(g.name)}</span>`;
+      return `<span class="gift${g.green ? ' green' : ''}${isNew}" data-p="${i}" data-g="${gi}" title="${esc(g.name)}"><span>${esc(g.name)}</span></span>`;
     }).join('');
-    return `<div class="player ${cls}"><h3>${esc(p.name)}<span class="count">${p.gifts.length}</span></h3>${gifts}</div>`;
+    return `<div class="player ${cls}"><h3><span title="${esc(p.name)}">${esc(p.name)}</span><span class="count">${p.gifts.length}</span></h3>${gifts}</div>`;
   }).join('');
   s.last = null;
   renderStats();
@@ -408,12 +464,16 @@ function land(n) {
 
 function startRound2() {
   s.round = 2;
+  $('center').style.minHeight = '';
   $('round2').classList.add('hidden');
   const ms = (s.tMin + Math.random() * (s.tMax - s.tMin)) * 60000;
   s.timer = setTimeout(() => {
     s.over = true; s.stealing = false; s.rolling = false;
     $('scene').classList.remove('rolling', 'win');
     say('⏰ RING RING! Game over — keep what you have!');
+    showTab('play');
+    $('timesUp').classList.remove('hidden');
+    ring();
     render();
   }, ms);
   say('The secret timer is ticking… roll fast!');
@@ -453,6 +513,7 @@ $('roll').onclick = roll;
 $('scene').onclick = roll;
 $('round2').onclick = startRound2;
 $('export').onclick = exportCsv;
+$('timesUp').onclick = () => $('timesUp').classList.add('hidden');
 
 function exportCsv() {
   // Quote every cell; prefix a ' on cells starting with = + - @ so spreadsheets don't run them as formulas.
@@ -479,7 +540,7 @@ $('restart').onclick = () => {
   clearTimeout(s.timer);
   clearTimeout(autoTimer);
   s = null;
-  ['tabs', 'game', 'playersSection', 'statsSection'].forEach(id => $(id).classList.add('hidden'));
+  ['tabs', 'game', 'statsSection', 'timesUp'].forEach(id => $(id).classList.add('hidden'));
   $('setup').classList.remove('hidden');
 };
 document.addEventListener('keydown', e => {
