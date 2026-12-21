@@ -829,6 +829,7 @@ function render() {
   const most = Math.max(...s.players.map(p => p.gifts.length));
   const soleLeader = most > 0 && s.players.filter(p => p.gifts.length === most).length === 1;
   $('status').innerHTML = s.over ? '<span class="pill">⏰ Spelet är slut</span>'
+    : s.timeUp ? '<span class="pill">⏰ Sista draget!</span>'
     : s.round === 1 ? '<span class="pill">Runda 1 · Ta från högen</span>'
     : '<span class="pill">Runda 2 · Stjäl!</span><span class="pill" id="hourglass">⏳ ??:??</span>';
   $('center').innerHTML = s.round === 1
@@ -846,7 +847,7 @@ function render() {
       rows.map(r => `<tr>${r.map(c => `<td>${esc(c) || '—'}</td>`).join('')}</tr>`).join('');
   }
   if ((s.grabbing || s.stealing) && tab !== 'play') showTab('play'); // a pick is needed: bring the board back
-  $('roll').disabled = s.over || s.stealing || s.grabbing || s.rolling || (s.round === 1 && !s.center.length);
+  $('roll').disabled = s.over || s.timeUp || s.stealing || s.grabbing || s.rolling || (s.round === 1 && !s.center.length);
   $('playerList').innerHTML = s.players.map((p, i) => {
     const cls = [
       !s.over && i === s.turn && 'current',
@@ -927,10 +928,11 @@ function roll() {
   $('cube').style.transform = `rotateX(${x + 720 * spins}deg) rotateY(${y + 360 * spins}deg) rotateZ(${360 * spins}deg)`;
   render();
   setTimeout(() => {
-    if (s !== game || s.over) return; // game restarted or timer rang mid-roll
+    if (s !== game || s.over) return; // game restarted meanwhile
     s.rolling = false;
     land(n);
-    render();
+    if (s.timeUp && !s.stealing) endGame(); // last throw done and nothing left to pick
+    else render();
   }, ROLL_MS);
 }
 
@@ -973,11 +975,20 @@ function showIntermission() {
       <li>Slå ${wins} och <b>stjäl en julklapp</b> från vilken annan spelare som helst.</li>
       <li>Andra siffror: inget händer, tärningen går vidare direkt. Slå så snabbt ni kan!</li>
       <li>En <b>dold timer</b> ringer någon gång mellan ${s.tMin.toLocaleString('sv-SE')} och ${s.tMax.toLocaleString('sv-SE')} minuter. Ingen vet när.</li>
-      <li>När den ringer är spelet slut direkt, även mitt i ett slag. Ni behåller det som ligger framför er.</li>
+      <li>När den ringer får ingen slå igen. Är tärningen redan kastad räknas slaget, och blir det ett lyckoslag får spelaren stjäla en sista gång. Sedan är spelet slut och ni behåller det som ligger framför er.</li>
       <li>Efteråt avslöjas vad julklapparna egentligen är och vem de kommer från.</li>
     </ul>`;
   $('intermission').classList.remove('hidden');
   $('round2').focus();
+}
+
+function endGame() {
+  s.over = true; s.stealing = false; s.rolling = false;
+  $('scene').classList.remove('rolling', 'win');
+  say('⏰ Spelet är slut – behåll det ni har!');
+  showTab('play');
+  $('timesUp').classList.remove('hidden');
+  render();
 }
 
 function startRound2() {
@@ -986,14 +997,15 @@ function startRound2() {
   $('intermission').classList.add('hidden');
   const ms = (s.tMin + Math.random() * (s.tMax - s.tMin)) * 60000;
   s.timer = setTimeout(() => {
-    s.over = true; s.stealing = false; s.rolling = false;
-    $('scene').classList.remove('rolling', 'win');
-    say('⏰ RING RING! Spelet är slut – behåll det ni har!');
-    showTab('play');
-    $('timesUp').classList.remove('hidden');
+    s.timeUp = true; // no new rolls from here on
     stopMusic(); // let the bell be heard
     ring();
-    render();
+    // The last throw still counts: if the die is in the air or a steal is pending, finish it, then end.
+    if (s.rolling || s.stealing) {
+      say(`⏰ RING RING! Tiden är ute – ${s.players[s.turn].name} gör sista draget!`);
+      showTab('play');
+      render();
+    } else endGame();
   }, ms);
   say('Den hemliga timern tickar… slå snabbt!');
   render();
@@ -1024,7 +1036,8 @@ $('playerList').addEventListener('click', e => {
   say(`${thief.name} stal "${gift.name}" från ${from.name}! 😈`);
   s.stealing = false;
   next();
-  render();
+  if (s.timeUp) endGame(); // that was the final steal
+  else render();
 });
 
 $('start').onclick = start;

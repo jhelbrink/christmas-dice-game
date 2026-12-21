@@ -13,7 +13,7 @@ All player-facing text (UI, messages, CSV/sheet column headers, sample data) is 
 - Winning numbers are configurable at setup (default 1 and 6). A "lucky" roll (lyckoslag) = any roll on a winning number.
 - Round 1: winning roll → player picks a gift from the center pile. Ends when the pile is empty; then the intermission dialog (`showIntermission()`) shows standings after Round 1 and the Round 2 rules, and Round 2 starts only when someone clicks "Starta runda 2" there.
 - Round 2: random hidden timer between min/max minutes. Winning roll → player clicks a gift on another player's card to steal it. If nobody else has gifts, nothing happens.
-- Timer ringing stops the game immediately, even mid-roll (the pending roll result is dropped).
+- When the timer rings (`s.timeUp`) nobody can roll again, but the last throw still counts: if the die is in the air it lands, and if that roll (or one already landed) means a steal, the player finishes it. `endGame()` runs right after; with nothing pending it runs immediately.
 - Gifts have a **nickname** (only thing shown during play), a **real name** and a **from** (giver). Real names/givers are revealed only via the "Avslöja julklapparna" button after game over. Never render `real`/`from` before `s.revealed`.
 
 ## Code structure (index.html script)
