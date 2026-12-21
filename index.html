@@ -58,6 +58,15 @@
   #log li:first-child { color: #fff; }
   #timesUp { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; cursor: pointer;
              background: rgba(120, 10, 20, .88); text-align: center; animation: pop .4s ease-out; }
+  #intermission { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; padding: 1rem;
+                  background: rgba(5, 25, 18, .8); backdrop-filter: blur(3px); animation: pop .4s ease-out; }
+  #intermission > div { width: min(100%, 680px); max-height: 92vh; overflow: auto; padding: 1.5rem; border-radius: 16px;
+                        background: #17503b; border: 1px solid rgba(255, 255, 255, .2); box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+  #intermission h2 { text-align: center; }
+  #intermission h3 { margin: 1.2rem 0 .4rem; }
+  #intermission th, #intermission td { text-align: left; vertical-align: top; }
+  #intermission td:first-child, #intermission th:first-child { width: 2.5rem; }
+  #intermission .rules { line-height: 1.6; padding-left: 1.3rem; margin: 0; }
   #timesUp b { display: block; font-family: Georgia, serif; font-size: clamp(3rem, 12vw, 8rem); animation: shake .15s 8; }
   @keyframes shake { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
   #status { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: center; }
@@ -288,7 +297,6 @@ Hjärngympa | Pussel med 1000 bitar | Sara</textarea>
     <div class="actions">
       <button id="roll">🎲 Slå (mellanslag)</button>
       <button id="auto" class="secondary" aria-pressed="false">▶ Autoslag</button>
-      <button id="round2" class="gold hidden">Starta runda 2 ⏳</button>
       <button id="reveal" class="gold hidden">🎁 Avslöja julklapparna</button>
       <button id="export" class="gold hidden">⬇ Exportera resultat (.csv)</button>
       <button id="restart" class="secondary">Tillbaka till start</button>
@@ -301,6 +309,14 @@ Hjärngympa | Pussel med 1000 bitar | Sara</textarea>
     <table id="resultsTable"></table>
   </div>
 </section>
+
+<div id="intermission" class="hidden" role="dialog" aria-modal="true" aria-labelledby="intTitle">
+  <div>
+    <h2 id="intTitle">⏸ Paus inför runda 2</h2>
+    <div id="intBody"></div>
+    <div class="actions" style="margin-top:1.2rem"><button id="round2" class="gold">Starta runda 2 ⏳</button></div>
+  </div>
+</div>
 
 <div id="timesUp" class="hidden" role="alertdialog" aria-label="Tiden är ute"><div><b>⏰ TIDEN ÄR UTE!</b><p>Tryck var som helst för att se slutresultatet</p></div></div>
 
@@ -389,7 +405,7 @@ function start() {
   $('sheetStatus').textContent = '';
   if (s.sheet) localStorage.setItem(SHEET_KEY, s.sheet);
   showTab('play');
-  $('round2').classList.add('hidden');
+  $('intermission').classList.add('hidden');
   say('Slå ' + wins.join(' eller ') + ' för att ta en julklapp!');
   $('center').style.minHeight = '';
   render();
@@ -577,10 +593,34 @@ function land(n) {
   }
 }
 
+// Summary between the rounds: standings after Round 1 and what happens in Round 2.
+function showIntermission() {
+  const ranked = [...s.players].sort((a, b) => b.gifts.length - a.gifts.length);
+  const rolls = s.faces.reduce((a, b) => a + b, 0), hits = s.players.reduce((a, p) => a + p.hits, 0);
+  const wins = s.wins.join(' eller ');
+  $('intBody').innerHTML = `
+    <h3>🏅 Ställning efter runda 1</h3>
+    <table><tr><th>#</th><th>Spelare</th><th>Julklappar</th></tr>${ranked.map(p =>
+      `<tr><td>${1 + ranked.findIndex(o => o.gifts.length === p.gifts.length)}</td><td>${esc(p.name)} (${p.gifts.length})</td>
+       <td>${p.gifts.map(g => `<span class="gift${g.green ? ' green' : ''}" title="${esc(g.name)}"><span>${esc(g.name)}</span></span>`).join('') || '—'}</td></tr>`).join('')}
+    </table>
+    <p><small>Runda 1 tog ${rolls} slag, varav ${hits} lyckoslag.</small></p>
+    <h3>😈 Så går runda 2 till</h3>
+    <ul class="rules">
+      <li>Slå ${wins} och <b>stjäl en julklapp</b> från vilken annan spelare som helst.</li>
+      <li>Andra siffror: inget händer, tärningen går vidare direkt. Slå så snabbt ni kan!</li>
+      <li>En <b>dold timer</b> ringer någon gång mellan ${s.tMin.toLocaleString('sv-SE')} och ${s.tMax.toLocaleString('sv-SE')} minuter. Ingen vet när.</li>
+      <li>När den ringer är spelet slut direkt, även mitt i ett slag. Ni behåller det som ligger framför er.</li>
+      <li>Efteråt avslöjas vad julklapparna egentligen är och vem de kommer från.</li>
+    </ul>`;
+  $('intermission').classList.remove('hidden');
+  $('round2').focus();
+}
+
 function startRound2() {
   s.round = 2;
   $('center').style.minHeight = '';
-  $('round2').classList.add('hidden');
+  $('intermission').classList.add('hidden');
   const ms = (s.tMin + Math.random() * (s.tMax - s.tMin)) * 60000;
   s.timer = setTimeout(() => {
     s.over = true; s.stealing = false; s.rolling = false;
@@ -604,8 +644,8 @@ $('center').addEventListener('click', e => {
   s.grabbing = false;
   next();
   if (!s.center.length) {
-    say('🎉 Högen är tom! Gör er redo för runda 2.');
-    $('round2').classList.remove('hidden');
+    say('🎉 Högen är tom! Dags för en paus innan runda 2.');
+    showIntermission();
   }
   render();
 });
@@ -667,7 +707,7 @@ $('restart').onclick = () => {
   clearTimeout(autoTimer);
   if (s.sheet) syncSheet(s); // save whatever happened since the last save
   s = null;
-  ['tabs', 'game', 'statsSection', 'timesUp'].forEach(id => $(id).classList.add('hidden'));
+  ['tabs', 'game', 'statsSection', 'timesUp', 'intermission'].forEach(id => $(id).classList.add('hidden'));
   $('setup').classList.remove('hidden');
 };
 // --- Google Sheet link (see google-sheets/Code.gs) ---
