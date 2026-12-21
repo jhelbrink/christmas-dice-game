@@ -50,6 +50,8 @@
   .play { display: grid; grid-template-columns: minmax(320px, 1fr) 1.3fr; gap: 1.5rem; align-items: start; }
   @media (max-width: 800px) { .play { grid-template-columns: 1fr; } }
   .board { display: flex; flex-direction: column; align-items: center; gap: .8rem; }
+  #results { grid-column: 1 / -1; }
+  #results td:nth-child(3) { font-weight: 700; color: var(--gold); }
   #log { list-style: none; margin: 0; padding: 0; width: 100%; max-width: 380px; font-size: .9rem; min-height: 9rem; }
   #log li { padding: .25rem .6rem; border-left: 2px solid rgba(255, 255, 255, .25); color: rgba(255, 255, 255, .75); }
   #log li:first-child { color: #fff; }
@@ -215,12 +217,13 @@
     <label>🎅 Players (one per line)<textarea id="players">Alice
 Bob
 Charlie</textarea></label>
-    <label>🎁 Gifts (one per line)<textarea id="gifts">Socks
-Chocolate
-Candle
-Mug
-Book
-Puzzle</textarea></label>
+    <label>🎁 Gifts, one per line: nickname | real gift | from<textarea id="gifts">Fuzzy feet | Wool socks | Alice
+Sweet tooth | Chocolate box | Alice
+Glow up | Scented candle | Bob
+Morning hug | Coffee mug | Bob
+Page turner | Crime novel | Charlie
+Brain teaser | 1000-piece puzzle | Charlie</textarea>
+      <small id="giftsHint">Only nicknames are shown during the game. Real gifts and givers are revealed at the end.</small></label>
   </div>
   <label>🎲 Winning dice numbers</label>
   <div class="nums" id="winNums"></div>
@@ -250,12 +253,17 @@ Puzzle</textarea></label>
       <button id="roll">🎲 Roll (Space)</button>
       <button id="auto" class="secondary" aria-pressed="false">▶ Auto-roll</button>
       <button id="round2" class="gold hidden">Start Round 2 ⏳</button>
+      <button id="reveal" class="gold hidden">🎁 Reveal the gifts</button>
       <button id="export" class="gold hidden">⬇ Export standings (.csv)</button>
       <button id="restart" class="secondary">Back to setup</button>
     </div>
     <ul id="log" aria-label="Recent events"></ul>
   </div>
   <div class="players" id="playerList"></div>
+  <div id="results" class="hidden">
+    <h2>🎁 Who got what</h2>
+    <table id="resultsTable"></table>
+  </div>
 </section>
 
 <div id="timesUp" class="hidden" role="alertdialog" aria-label="Time is up"><div><b>⏰ TIME'S UP!</b><p>Tap anywhere to see the final gifts</p></div></div>
@@ -315,7 +323,12 @@ let tab = 'play';
 let audio;
 
 function start() {
-  const used = new Set(), gifts = lines('gifts');
+  const used = new Set();
+  // Sheet-loaded gifts keep their hidden details; typed lines are "nickname | real gift | from".
+  const gifts = sheetGifts || lines('gifts').map(l => {
+    const [name, real, from] = l.split('|').map(x => x.trim());
+    return { name, real: real || name, from: from || '' };
+  }).filter(g => g.name);
   // Number repeated names ("Puzzle", "Puzzle 2", ...) so turns and steals say who is who.
   const players = lines('players').map(n => {
     let name = n, k = 1;
@@ -330,7 +343,7 @@ function start() {
   if (!wins.length) return alert('Pick at least one winning number.');
   if (!(tMin > 0 && tMax >= tMin)) return alert('Timer: min must be > 0 and max ≥ min.');
   s = { players: players.map(name => ({ name, gifts: [], rolls: 0, hits: 0, steals: 0, robbed: 0, peak: 0 })),
-        center: gifts.map((name, i) => ({ name, stolen: 0, green: i % 2 === 1 })), wins, tMin, tMax, faces: [0, 0, 0, 0, 0, 0],
+        center: gifts.map((g, i) => ({ ...g, stolen: 0, green: i % 2 === 1 })), revealed: false, wins, tMin, tMax, faces: [0, 0, 0, 0, 0, 0],
         round: 1, turn: 0, log: [], events: [], sent: 0,
         sheet: $('sheetUrl').value.trim() || null, gameId: new Date().toLocaleString(), stealing: false, grabbing: false, rolling: false, over: false, timer: null, last: null };
   audio ??= new AudioContext(); // created on this click so the browser allows the end-of-game bell
@@ -381,6 +394,7 @@ function ring() {
 
 function render() {
   const most = Math.max(...s.players.map(p => p.gifts.length));
+  const soleLeader = most > 0 && s.players.filter(p => p.gifts.length === most).length === 1;
   $('status').innerHTML = s.over ? '<span class="pill">⏰ Game over</span>'
     : s.round === 1 ? '<span class="pill">Round 1 · Claim from the center</span>'
     : '<span class="pill">Round 2 · Steal!</span><span class="pill" id="hourglass">⏳ ??:??</span>';
@@ -391,13 +405,21 @@ function render() {
     : `🎅 ${s.players[s.turn].name}'s turn, ${s.players[(s.turn + 1) % s.players.length].name} is next`;
   $('log').innerHTML = s.log.slice(1).map(l => `<li>${esc(l)}</li>`).join('');
   $('export').classList.toggle('hidden', !s.over);
+  $('reveal').classList.toggle('hidden', !s.over || s.revealed);
+  $('results').classList.toggle('hidden', !s.revealed);
+  if (s.revealed) {
+    const [head, ...rows] = giftRows(s);
+    $('resultsTable').innerHTML = `<tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>` +
+      rows.map(r => `<tr>${r.map(c => `<td>${esc(c) || '—'}</td>`).join('')}</tr>`).join('');
+  }
   if ((s.grabbing || s.stealing) && tab !== 'play') showTab('play'); // a pick is needed: bring the board back
   $('roll').disabled = s.over || s.stealing || s.grabbing || s.rolling || (s.round === 1 && !s.center.length);
   $('playerList').innerHTML = s.players.map((p, i) => {
     const cls = [
       !s.over && i === s.turn && 'current',
       s.stealing && i !== s.turn && p.gifts.length && 'stealable',
-      s.round === 2 && most > 0 && p.gifts.length === most && (s.over ? 'winner leader' : 'leader'),
+      s.over && most > 0 && p.gifts.length === most && 'winner',
+      s.round === 2 && soleLeader && p.gifts.length === most && 'leader', // fire only for a lead nobody shares
     ].filter(Boolean).join(' ');
     const gifts = p.gifts.map((g, gi) => {
       const isNew = s.last && s.last.p === i && s.last.g === gi ? ' new' : '';
@@ -550,6 +572,7 @@ $('roll').onclick = roll;
 $('scene').onclick = roll;
 $('round2').onclick = startRound2;
 $('export').onclick = exportCsv;
+$('reveal').onclick = () => { s.revealed = true; render(); };
 $('timesUp').onclick = () => $('timesUp').classList.add('hidden');
 
 function standingsRows(game) {
@@ -561,10 +584,16 @@ function standingsRows(game) {
     ])];
 }
 
+function giftRows(game) {
+  return [['Winner', 'Nickname', 'Real gift', 'From'],
+    ...game.players.flatMap(p => p.gifts.map(g => [p.name, g.name, g.real, g.from])),
+    ...game.center.map(g => ['(unclaimed)', g.name, g.real, g.from])];
+}
+
 function exportCsv() {
   // Quote every cell; prefix a ' on cells starting with = + - @ so spreadsheets don't run them as formulas.
   const cell = v => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
-  const rows = standingsRows(s);
+  const rows = [...standingsRows(s), [], ...giftRows(s)];
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
   a.download = `christmas-dice-standings-${new Date().toISOString().slice(0, 10)}.csv`;
@@ -588,7 +617,15 @@ $('restart').onclick = () => {
 // --- Google Sheet link (see google-sheets/Code.gs) ---
 const SHEET_KEY = 'christmasDiceSheetUrl';
 let syncTimer = null, syncing = false, syncAgain = false;
+let sheetGifts = null; // full gift details from the sheet, kept out of the setup screen
 $('sheetUrl').value = localStorage.getItem(SHEET_KEY) || '';
+$('sheetUrl').addEventListener('input', () => {
+  if (!sheetGifts) return;
+  sheetGifts = null; // link changed: back to typing gifts by hand
+  $('gifts').readOnly = false;
+  $('gifts').value = '';
+  $('giftsHint').textContent = 'Load the sheet again, or type gifts as: nickname | real gift | from';
+});
 
 $('loadSheet').onclick = async () => {
   const url = $('sheetUrl').value.trim();
@@ -598,7 +635,10 @@ $('loadSheet').onclick = async () => {
     const d = await (await fetch(url)).json();
     if (!Array.isArray(d.players) || !Array.isArray(d.gifts)) throw new Error('unexpected response');
     $('players').value = d.players.map(String).join('\n');
-    $('gifts').value = d.gifts.map(String).join('\n');
+    sheetGifts = d.gifts.map(g => ({ name: String(g.nickname), real: String(g.real || g.nickname), from: String(g.from || '') }));
+    $('gifts').value = sheetGifts.map(g => g.name).join('\n');
+    $('gifts').readOnly = true;
+    $('giftsHint').textContent = 'Nicknames from the sheet. Real gifts and givers stay hidden until the end; edit them in the sheet.';
     localStorage.setItem(SHEET_KEY, url);
     $('sheetHint').textContent = `Loaded ${d.players.length} players and ${d.gifts.length} gifts. Results will be saved to the sheet.`;
   } catch (err) {
@@ -623,7 +663,7 @@ async function syncSheet(game) {
     ...game.faces.map((c, i) => [i + 1, c, game.wins.includes(i + 1) ? 'yes' : 'no'])];
   try {
     // A plain-text body keeps this a "simple" request, which Apps Script accepts without a CORS preflight.
-    const res = await fetch(game.sheet, { method: 'POST', body: JSON.stringify({ standings: standingsRows(game), dice, events }) });
+    const res = await fetch(game.sheet, { method: 'POST', body: JSON.stringify({ standings: standingsRows(game), results: giftRows(game), dice, events }) });
     if (!res.ok) throw new Error(res.status);
     game.sent += events.length;
     if (s === game) $('sheetStatus').textContent = `☁️ Saved to sheet at ${new Date().toLocaleTimeString()}`;

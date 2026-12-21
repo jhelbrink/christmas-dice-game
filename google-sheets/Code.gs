@@ -10,8 +10,9 @@
  *
  * Sheet format (tabs are created if missing; row 1 is a header and is skipped when reading):
  *  - Players: names in column A
- *  - Gifts:   gift names in column A
+ *  - Gifts:   A = nickname (shown in the game), B = real gift, C = from (who brought it)
  *  - Standings: overwritten live by the game
+ *  - Results:   overwritten live by the game (who holds which gift, with real name and giver)
  *  - Dice:      overwritten live by the game (how often each face was rolled)
  *  - Log:       every game event is appended here
  *
@@ -19,7 +20,10 @@
  */
 
 function doGet() {
-  return json({ players: readColumn('Players'), gifts: readColumn('Gifts') });
+  const gifts = readRows('Gifts', ['Nickname', 'Real gift', 'From'])
+    .map(r => ({ nickname: r[0], real: r[1] || r[0], from: r[2] }))
+    .filter(g => g.nickname);
+  return json({ players: readRows('Players', ['Player']).map(r => r[0]).filter(String), gifts });
 }
 
 function doPost(e) {
@@ -28,6 +32,7 @@ function doPost(e) {
   lock.waitLock(10000); // saves from the game never overlap, but be safe
   try {
     overwrite('Standings', data.standings);
+    overwrite('Results', data.results);
     overwrite('Dice', data.dice);
     if (data.events && data.events.length) {
       const log = tab('Log', ['Time', 'Game', 'Event']);
@@ -39,11 +44,11 @@ function doPost(e) {
   return json({ ok: true });
 }
 
-function readColumn(name) {
-  const sheet = tab(name, [name === 'Players' ? 'Player' : 'Gift']);
+function readRows(name, header) {
+  const sheet = tab(name, header);
   if (sheet.getLastRow() < 2) return [];
-  return sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues()
-    .map(r => String(r[0]).trim()).filter(String);
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, header.length).getValues()
+    .map(r => r.map(v => String(v).trim()));
 }
 
 function overwrite(name, rows) {
