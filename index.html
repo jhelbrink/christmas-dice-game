@@ -157,6 +157,11 @@
           background: rgba(0, 0, 0, .3); border-radius: 999px; }
   .tabs button { background: none; box-shadow: none; padding: .5rem 1.2rem; }
   .tabs button[aria-selected=true] { background: rgba(255, 255, 255, .18); }
+  #setup h2 { font-size: 1.3rem; margin: 1.2rem 0 .6rem; }
+  .steps { padding-left: 1.4rem; line-height: 1.6; max-width: 70ch; }
+  .steps ul { margin: .2rem 0; padding-left: 1.2rem; }
+  #setupSummary { color: rgba(255, 255, 255, .8); }
+  #setupSummary a { color: var(--gold); cursor: pointer; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .6rem; margin: 1rem 0; }
   .tile { background: rgba(0, 0, 0, .25); border-radius: 10px; padding: .6rem .8rem; }
   .tile small { display: block; color: rgba(255, 255, 255, .7); }
@@ -214,30 +219,60 @@
 </nav>
 
 <section id="setup">
-  <div class="row">
-    <label>🎅 Spelare (en per rad)<textarea id="players">Anna
+  <nav class="tabs" id="setupTabs" role="tablist">
+    <button role="tab" data-setup="new" aria-selected="true">🎮 Nytt spel</button>
+    <button role="tab" data-setup="settings" aria-selected="false">⚙️ Inställningar</button>
+  </nav>
+
+  <div id="setupNew">
+    <div class="row">
+      <label>🎅 Spelare (en per rad)<textarea id="players">Anna
 Erik
 Sara</textarea></label>
-    <label>🎁 Julklappar, en per rad: smeknamn | riktig julklapp | från<textarea id="gifts">Mjuka tassar | Ullsockor | Anna
+      <label>🎁 Julklappar, en per rad: smeknamn | riktig julklapp | från<textarea id="gifts">Mjuka tassar | Ullsockor | Anna
 Sötsaksdröm | Chokladask | Anna
 Mysbelysning | Doftljus | Erik
 Morgonkram | Kaffemugg | Erik
 Bladvändare | Deckare | Sara
 Hjärngympa | Pussel med 1000 bitar | Sara</textarea>
-      <small id="giftsHint">Bara smeknamnen visas under spelet. De riktiga julklapparna och givarna avslöjas på slutet.</small></label>
+        <small id="giftsHint">Bara smeknamnen visas under spelet. De riktiga julklapparna och givarna avslöjas på slutet.</small></label>
+    </div>
+    <p id="setupSummary"></p>
+    <div class="actions"><button id="start">Starta spelet ✨</button></div>
   </div>
-  <label>🎲 Vinnande tärningssiffror</label>
-  <div class="nums" id="winNums"></div>
-  <p><label>⏳ Dold timer i runda 2</label> mellan
-    <input id="tMin" type="number" min="0.1" step="0.5" value="5" style="width:5em"> och
-    <input id="tMax" type="number" min="0.1" step="0.5" value="10" style="width:5em"> minuter
-  </p>
-  <p><label for="sheetUrl">📄 Google Kalkylark (valfritt)</label><br>
-    <input id="sheetUrl" type="url" placeholder="Klistra in webbappens länk som slutar på /exec" style="width:min(100%, 520px)">
-    <button id="loadSheet" class="secondary">Hämta spelare och julklappar</button><br>
-    <small id="sheetHint">Med ett kalkylark kopplat sparas resultaten där medan ni spelar. Instruktioner: google-sheets/Code.gs</small>
-  </p>
-  <div class="actions"><button id="start">Starta spelet ✨</button></div>
+
+  <div id="setupSettings" class="hidden">
+    <h2>🎲 Tärning och timer</h2>
+    <label>Vinnande tärningssiffror</label>
+    <div class="nums" id="winNums"></div>
+    <p><label>Dold timer i runda 2</label> mellan
+      <input id="tMin" type="number" min="0.1" step="0.5" value="5" style="width:5em"> och
+      <input id="tMax" type="number" min="0.1" step="0.5" value="10" style="width:5em"> minuter
+    </p>
+
+    <h2>📄 Google Kalkylark (valfritt)</h2>
+    <p>Koppla ett kalkylark för att hämta spelare och julklappar därifrån och spara resultaten där medan ni spelar.
+      Utan kalkylark fungerar spelet som vanligt.</p>
+    <ol class="steps">
+      <li>Skapa ett kalkylark med två flikar. Rad 1 är rubriker.
+        <ul>
+          <li><b>Players</b>: spelarnas namn i kolumn A.</li>
+          <li><b>Gifts</b>: A = smeknamn, B = riktig julklapp, C = från (vem som tog med den).</li>
+        </ul>
+      </li>
+      <li>Öppna <b>Extensions → Apps Script</b>, ersätt all kod med innehållet i filen <code>google-sheets/Code.gs</code> och spara.</li>
+      <li>Välj <b>Deploy → New deployment</b>, typ <b>Web app</b>. Ställ in <b>Execute as: Me</b> och <b>Who has access: Anyone</b>, klicka på Deploy och godkänn behörigheterna.</li>
+      <li>Kopiera länken som slutar på <code>/exec</code>, klistra in den här nedanför och klicka på <b>Hämta spelare och julklappar</b>.</li>
+    </ol>
+    <p>
+      <input id="sheetUrl" type="url" aria-label="Webbappens länk" placeholder="Klistra in webbappens länk som slutar på /exec" style="width:min(100%, 520px)">
+      <button id="loadSheet" class="secondary">Hämta spelare och julklappar</button><br>
+      <small id="sheetHint"></small>
+    </p>
+    <p><small>Spelet skriver flikarna <b>Standings</b>, <b>Results</b>, <b>Dice</b> och <b>Log</b> själv, så lägg inget eget där.
+      Har du ändrat skriptet? Välj <b>Deploy → Manage deployments → ✏️ → Version: New version</b> för att ändringen ska gälla.
+      Alla med länken kan läsa namnen och skriva resultat, så dela den bara med spelarna.</small></p>
+  </div>
 </section>
 
 <section id="game" class="hidden play">
@@ -361,6 +396,24 @@ function start() {
   // Hold the full pile's height through Round 1 so the die doesn't creep up as gifts are taken.
   $('center').style.minHeight = $('center').offsetHeight + 'px';
 }
+
+function showSetupTab(name) {
+  $('setupNew').classList.toggle('hidden', name !== 'new');
+  $('setupSettings').classList.toggle('hidden', name !== 'settings');
+  document.querySelectorAll('#setupTabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.setup === name));
+  updateSummary();
+}
+$('setupTabs').addEventListener('click', e => e.target.dataset.setup && showSetupTab(e.target.dataset.setup));
+
+// One line on "Nytt spel" showing the current settings, so nobody has to open the settings tab to check them.
+function updateSummary() {
+  const wins = [...document.querySelectorAll('#winNums input:checked')].map(i => i.value);
+  const sheet = sheetGifts ? 'kopplat' : $('sheetUrl').value.trim() ? 'länk ifylld, inte hämtad' : 'inte kopplat';
+  $('setupSummary').innerHTML = `Vinnande siffror: ${wins.join(', ') || 'inga'} · Timer: ${esc($('tMin').value)}–${esc($('tMax').value)} min · ` +
+    `Kalkylark: ${sheet}. <a data-setup="settings">Ändra under Inställningar</a>`;
+}
+$('setupSummary').addEventListener('click', e => e.target.dataset.setup && showSetupTab('settings'));
+$('setupSettings').addEventListener('input', updateSummary);
 
 function showTab(name) {
   tab = name;
@@ -630,6 +683,8 @@ $('sheetUrl').addEventListener('input', () => {
   $('giftsHint').textContent = 'Hämta kalkylarket igen, eller skriv julklappar som: smeknamn | riktig julklapp | från';
 });
 
+updateSummary();
+
 $('loadSheet').onclick = async () => {
   const url = $('sheetUrl').value.trim();
   if (!/^https?:\/\//.test(url)) return ($('sheetHint').textContent = 'Klistra in webbappens länk från Apps Script först (den slutar på /exec).');
@@ -644,6 +699,7 @@ $('loadSheet').onclick = async () => {
     $('giftsHint').textContent = 'Smeknamn från kalkylarket. De riktiga julklapparna och givarna hålls dolda till slutet – ändra dem i kalkylarket.';
     localStorage.setItem(SHEET_KEY, url);
     $('sheetHint').textContent = `Hämtade ${d.players.length} spelare och ${d.gifts.length} julklappar. Resultaten sparas i kalkylarket.`;
+    updateSummary();
   } catch (err) {
     $('sheetHint').textContent = `Kunde inte hämta kalkylarket (${err.message}). Kontrollera länken och att driftsättningen har åtkomst "Anyone".`;
   }
