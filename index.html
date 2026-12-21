@@ -20,7 +20,7 @@
     border-radius: 16px; padding: 1.2rem; margin-bottom: 1rem; box-shadow: 0 8px 30px rgba(0, 0, 0, .3);
   }
   label { font-weight: 600; }
-  textarea, input[type=number] {
+  textarea, input[type=number], input[type=url] {
     font: inherit; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .3);
     background: rgba(0, 0, 0, .25); color: #fff; padding: .5rem;
   }
@@ -210,12 +210,18 @@ Puzzle</textarea></label>
     <input id="tMin" type="number" min="0.1" step="0.5" value="5" style="width:5em"> and
     <input id="tMax" type="number" min="0.1" step="0.5" value="10" style="width:5em"> minutes
   </p>
+  <p><label for="sheetUrl">📄 Google Sheet (optional)</label><br>
+    <input id="sheetUrl" type="url" placeholder="Paste the web app link ending in /exec" style="width:min(100%, 520px)">
+    <button id="loadSheet" class="secondary">Load players &amp; gifts</button><br>
+    <small id="sheetHint">With a sheet linked, results are saved to it while you play. Setup steps: google-sheets/Code.gs</small>
+  </p>
   <div class="actions"><button id="start">Start game ✨</button></div>
 </section>
 
 <section id="game" class="hidden play">
   <div class="board">
     <div id="status"></div>
+    <small id="sheetStatus" class="hidden" aria-live="polite"></small>
     <div class="center-pile" id="center"></div>
     <div id="turn"></div>
     <div class="scene" id="scene" title="Click or press Space to roll">
@@ -301,10 +307,14 @@ function start() {
   if (!(tMin > 0 && tMax >= tMin)) return alert('Timer: min must be > 0 and max ≥ min.');
   s = { players: players.map(name => ({ name, gifts: [], rolls: 0, hits: 0, steals: 0, robbed: 0, peak: 0 })),
         center: gifts.map((name, i) => ({ name, stolen: 0, green: i % 2 === 1 })), wins, tMin, tMax, faces: [0, 0, 0, 0, 0, 0],
-        round: 1, turn: 0, log: [], stealing: false, grabbing: false, rolling: false, over: false, timer: null, last: null };
+        round: 1, turn: 0, log: [], events: [], sent: 0,
+        sheet: $('sheetUrl').value.trim() || null, gameId: new Date().toLocaleString(), stealing: false, grabbing: false, rolling: false, over: false, timer: null, last: null };
   audio ??= new AudioContext(); // created on this click so the browser allows the end-of-game bell
   ['setup'].forEach(id => $(id).classList.add('hidden'));
   $('tabs').classList.remove('hidden');
+  $('sheetStatus').classList.toggle('hidden', !s.sheet);
+  $('sheetStatus').textContent = '';
+  if (s.sheet) localStorage.setItem(SHEET_KEY, s.sheet);
   showTab('play');
   $('round2').classList.add('hidden');
   say('Roll a ' + wins.join(' or ') + ' to grab a gift!');
@@ -327,6 +337,7 @@ function say(text) {
   m.textContent = text;
   m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); // restart animation
   s.log = [text, ...s.log].slice(0, 6);
+  s.events.push([new Date().toLocaleTimeString(), s.gameId, text]);
 }
 
 // Alarm-clock bell: bursts of two detuned high partials with a fast decay, made with Web Audio (no files).
@@ -375,6 +386,7 @@ function render() {
   // Auto-roll only presses the die; picking gifts and starting Round 2 stay manual (roll() is a no-op then).
   clearTimeout(autoTimer);
   if (auto) autoTimer = setTimeout(roll, AUTO_MS);
+  queueSync();
 }
 
 // --- Insights ---
@@ -515,15 +527,19 @@ $('round2').onclick = startRound2;
 $('export').onclick = exportCsv;
 $('timesUp').onclick = () => $('timesUp').classList.add('hidden');
 
+function standingsRows(game) {
+  const ranked = [...game.players].sort((a, b) => b.gifts.length - a.gifts.length);
+  return [['Rank', 'Player', 'Gifts', 'Gift names', 'Rolls', 'Lucky rolls', 'Peak gifts', 'Steals', 'Times robbed'],
+    ...ranked.map(p => [
+      1 + ranked.findIndex(o => o.gifts.length === p.gifts.length), // ties share a rank
+      p.name, p.gifts.length, p.gifts.map(g => g.name).join('; '), p.rolls, p.hits, p.peak, p.steals, p.robbed,
+    ])];
+}
+
 function exportCsv() {
   // Quote every cell; prefix a ' on cells starting with = + - @ so spreadsheets don't run them as formulas.
   const cell = v => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
-  const ranked = [...s.players].sort((a, b) => b.gifts.length - a.gifts.length);
-  const rows = [['Rank', 'Player', 'Gifts', 'Gift names', 'Rolls', 'Lucky rolls', 'Peak gifts', 'Steals', 'Times robbed']];
-  ranked.forEach(p => rows.push([
-    1 + ranked.findIndex(o => o.gifts.length === p.gifts.length), // ties share a rank
-    p.name, p.gifts.length, p.gifts.map(g => g.name).join('; '), p.rolls, p.hits, p.peak, p.steals, p.robbed,
-  ]));
+  const rows = standingsRows(s);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
   a.download = `christmas-dice-standings-${new Date().toISOString().slice(0, 10)}.csv`;
@@ -539,10 +555,62 @@ $('auto').onclick = () => {
 $('restart').onclick = () => {
   clearTimeout(s.timer);
   clearTimeout(autoTimer);
+  if (s.sheet) syncSheet(s); // save whatever happened since the last save
   s = null;
   ['tabs', 'game', 'statsSection', 'timesUp'].forEach(id => $(id).classList.add('hidden'));
   $('setup').classList.remove('hidden');
 };
+// --- Google Sheet link (see google-sheets/Code.gs) ---
+const SHEET_KEY = 'christmasDiceSheetUrl';
+let syncTimer = null, syncing = false, syncAgain = false;
+$('sheetUrl').value = localStorage.getItem(SHEET_KEY) || '';
+
+$('loadSheet').onclick = async () => {
+  const url = $('sheetUrl').value.trim();
+  if (!/^https?:\/\//.test(url)) return ($('sheetHint').textContent = 'Paste the web app link from Apps Script first (it ends in /exec).');
+  $('sheetHint').textContent = 'Loading…';
+  try {
+    const d = await (await fetch(url)).json();
+    if (!Array.isArray(d.players) || !Array.isArray(d.gifts)) throw new Error('unexpected response');
+    $('players').value = d.players.map(String).join('\n');
+    $('gifts').value = d.gifts.map(String).join('\n');
+    localStorage.setItem(SHEET_KEY, url);
+    $('sheetHint').textContent = `Loaded ${d.players.length} players and ${d.gifts.length} gifts. Results will be saved to the sheet.`;
+  } catch (err) {
+    $('sheetHint').textContent = `Couldn't load the sheet (${err.message}). Check the link and that the deployment allows access for "Anyone".`;
+  }
+};
+
+// Saves at most every 2 s while playing, and straight away when the game ends.
+function queueSync() {
+  if (!s || !s.sheet) return;
+  if (s.over) clearTimeout(syncTimer), (syncTimer = null);
+  if (syncTimer) return;
+  const game = s;
+  syncTimer = setTimeout(() => { syncTimer = null; syncSheet(game); }, s.over ? 0 : 2000);
+}
+
+async function syncSheet(game) {
+  if (syncing) return (syncAgain = true);
+  syncing = true;
+  const events = game.events.slice(game.sent);
+  const dice = [['Face', 'Times rolled', 'Winning number'],
+    ...game.faces.map((c, i) => [i + 1, c, game.wins.includes(i + 1) ? 'yes' : 'no'])];
+  try {
+    // A plain-text body keeps this a "simple" request, which Apps Script accepts without a CORS preflight.
+    const res = await fetch(game.sheet, { method: 'POST', body: JSON.stringify({ standings: standingsRows(game), dice, events }) });
+    if (!res.ok) throw new Error(res.status);
+    game.sent += events.length;
+    if (s === game) $('sheetStatus').textContent = `☁️ Saved to sheet at ${new Date().toLocaleTimeString()}`;
+  } catch {
+    if (s === game) $('sheetStatus').textContent = '⚠️ Couldn\'t save to the sheet, retrying…';
+    setTimeout(() => s === game && syncSheet(game), 5000);
+  } finally {
+    syncing = false;
+    if (syncAgain) { syncAgain = false; if (s === game) queueSync(); }
+  }
+}
+
 document.addEventListener('keydown', e => {
   if (e.code === 'Space' && s && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); roll(); }
 });
