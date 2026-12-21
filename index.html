@@ -50,7 +50,7 @@
   }
   .nums input:checked + span { background: var(--gold); color: #4a3200; box-shadow: 0 0 10px var(--gold); }
   .themes span { width: auto; padding: 0 1rem; font-size: 1rem; }
-  #auto[aria-pressed=true] { background: rgba(255, 209, 102, .25); outline: 2px solid var(--gold); }
+  #auto[aria-pressed=true], #music[aria-pressed=true] { background: rgba(255, 209, 102, .25); outline: 2px solid var(--gold); }
   .actions { display: flex; gap: .6rem; justify-content: center; flex-wrap: wrap; }
 
   /* Board: die on the left, player cards on the right so steals never need scrolling */
@@ -291,7 +291,7 @@
   }
   .nums input:checked + span { background: var(--gold); color: var(--black); border-color: var(--ink); }
   .themes span { width: auto; padding: 0 1rem; font-size: .6rem; }
-  #auto[aria-pressed=true] { background: var(--green); }
+  #auto[aria-pressed=true], #music[aria-pressed=true] { background: var(--green); }
   .actions { display: flex; gap: .4rem; justify-content: center; flex-wrap: wrap; }
 
   /* Board: die on the left, player cards on the right so steals never need scrolling */
@@ -572,6 +572,7 @@ Hjärngympa | Pussel med 1000 bitar | Sara</textarea>
     <div class="actions">
       <button id="roll">🎲 Slå (mellanslag)</button>
       <button id="auto" class="secondary" aria-pressed="false">▶ Autoslag</button>
+      <button id="music" class="secondary" aria-pressed="false">🎵 Musik</button>
       <button id="reveal" class="gold hidden">🎁 Avslöja julklapparna</button>
       <button id="export" class="gold hidden">⬇ Exportera resultat (.csv)</button>
       <button id="restart" class="secondary">Tillbaka till start</button>
@@ -696,6 +697,7 @@ function start() {
         round: 1, turn: 0, log: [], events: [], sent: 0,
         sheet: $('sheetUrl').value.trim() || null, gameId: new Date().toLocaleString(), stealing: false, grabbing: false, rolling: false, over: false, timer: null, last: null };
   audio ??= new AudioContext(); // created on this click so the browser allows the end-of-game bell
+  if (musicOn) startMusic();
   ['setup'].forEach(id => $(id).classList.add('hidden'));
   $('tabs').classList.remove('hidden');
   $('sheetStatus').classList.toggle('hidden', !s.sheet);
@@ -747,6 +749,68 @@ function say(text) {
 }
 
 // Alarm-clock bell: bursts of two detuned high partials with a fast decay, made with Web Audio (no files).
+// --- Chiptune music: Jingle Bells chorus (public domain), square-wave melody over a triangle bass ---
+// Notes are [MIDI number, beats]. 0 = rest.
+const MELODY = [
+  [76, 1], [76, 1], [76, 2], [76, 1], [76, 1], [76, 2], [76, 1], [79, 1], [72, 1.5], [74, .5], [76, 4],
+  [77, 1], [77, 1], [77, 1.5], [77, .5], [77, 1], [76, 1], [76, 1], [76, .5], [76, .5], [76, 1], [74, 1], [74, 1], [76, 1], [74, 2], [79, 2],
+  [76, 1], [76, 1], [76, 2], [76, 1], [76, 1], [76, 2], [76, 1], [79, 1], [72, 1.5], [74, .5], [76, 4],
+  [77, 1], [77, 1], [77, 1.5], [77, .5], [77, 1], [76, 1], [76, 1], [76, .5], [76, .5], [79, 1], [79, 1], [77, 1], [74, 1], [72, 4],
+];
+const BASS_ROOTS = [48, 48, 48, 48, 53, 48, 50, 55, 48, 48, 48, 48, 53, 48, 55, 48]; // one chord root per 4-beat bar
+// One sorted list of note events over the 64-beat loop.
+const SONG = (() => {
+  const ev = [];
+  let beat = 0;
+  for (const [midi, len] of MELODY) { ev.push({ beat, midi, len, wave: 'square', vol: .05 }); beat += len; }
+  BASS_ROOTS.forEach((root, bar) => [0, 1, 2, 3].forEach(b =>
+    ev.push({ beat: bar * 4 + b, midi: b % 2 ? root + 7 : root, len: .9, wave: 'triangle', vol: .12 }))); // root-fifth walk
+  return { events: ev.sort((a, b) => a.beat - b.beat), beats: 64 };
+})();
+let musicOn = localStorage.getItem('christmasDiceMusic') === 'on';
+let music = null; // { i, beat, time, timer } while playing
+
+function startMusic() {
+  if (music || !audio) return;
+  audio.resume();
+  music = { i: 0, beat: 0, time: audio.currentTime + .1, timer: setInterval(scheduleMusic, 100) };
+  scheduleMusic();
+}
+
+function stopMusic() {
+  if (!music) return;
+  clearInterval(music.timer);
+  music = null;
+}
+
+// Look-ahead scheduler: queue the notes for the next 0.3 s on the audio clock, so timing stays tight.
+// Tempo is read per note, so the music speeds up as soon as Round 2 starts.
+function scheduleMusic() {
+  while (music && music.time < audio.currentTime + .3) {
+    const ev = SONG.events[music.i], spb = 60 / (s && s.round === 2 ? 200 : 150);
+    const t0 = music.time + (ev.beat - music.beat) * spb;
+    if (ev.midi) {
+      const o = audio.createOscillator(), g = audio.createGain(), end = t0 + ev.len * spb * .9;
+      o.type = ev.wave;
+      o.frequency.value = 440 * 2 ** ((ev.midi - 69) / 12);
+      g.gain.setValueAtTime(ev.vol, t0);
+      g.gain.setValueAtTime(ev.vol, end - .02);
+      g.gain.linearRampToValueAtTime(0, end);
+      o.connect(g).connect(audio.destination);
+      o.start(t0); o.stop(end);
+    }
+    music.time = t0; music.beat = ev.beat;
+    if (++music.i === SONG.events.length) { // loop: continue from beat 0 after the last bar
+      music.time += (SONG.beats - music.beat) * spb; music.beat = 0; music.i = 0;
+    }
+  }
+}
+
+function setMusicButton() {
+  $('music').setAttribute('aria-pressed', musicOn);
+  $('music').textContent = musicOn ? '🎵 Musik på' : '🎵 Musik';
+}
+
 function ring() {
   const t0 = audio.currentTime;
   for (let k = 0; k < 10; k++) {
@@ -927,6 +991,7 @@ function startRound2() {
     say('⏰ RING RING! Spelet är slut – behåll det ni har!');
     showTab('play');
     $('timesUp').classList.remove('hidden');
+    stopMusic(); // let the bell be heard
     ring();
     render();
   }, ms);
@@ -999,6 +1064,13 @@ function exportCsv() {
   a.click();
   URL.revokeObjectURL(a.href);
 }
+$('music').onclick = () => {
+  musicOn = !musicOn;
+  localStorage.setItem('christmasDiceMusic', musicOn ? 'on' : 'off');
+  setMusicButton();
+  if (musicOn && !s.over) startMusic(); else stopMusic();
+};
+setMusicButton();
 $('auto').onclick = () => {
   auto = !auto;
   $('auto').setAttribute('aria-pressed', auto);
@@ -1008,6 +1080,7 @@ $('auto').onclick = () => {
 $('restart').onclick = () => {
   clearTimeout(s.timer);
   clearTimeout(autoTimer);
+  stopMusic();
   if (s.sheet) syncSheet(s); // save whatever happened since the last save
   s = null;
   ['tabs', 'game', 'statsSection', 'timesUp', 'intermission'].forEach(id => $(id).classList.add('hidden'));

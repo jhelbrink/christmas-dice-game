@@ -25,6 +25,11 @@ All player-facing text (UI, messages, CSV/sheet column headers, sample data) is 
 - `standingsRows()` and `giftRows()` are the single source for the CSV export, the reveal table and the sheet sync.
 - Tabs: Spel (`#game`) and Statistik (`#statsSection`); `showTab()` switches, and a pending pick forces the Game tab.
 
+## Sound
+- All sound is generated with Web Audio (no files). `audio` (AudioContext) is created on the "Starta spelet" click so browsers allow it.
+- Music: Jingle Bells chorus (public domain) as `MELODY` + `BASS_ROOTS` → `SONG` (64-beat loop). `scheduleMusic()` is a look-ahead scheduler on the audio clock; tempo is read per note (150 bpm, 200 in Round 2). Toggle "🎵 Musik" is saved in `localStorage` (`christmasDiceMusic`, default off). Music stops when the timer rings so `ring()` (the end bell) is heard.
+- Headless tests: under `--virtual-time-budget` the real audio clock doesn't advance with page time, so stub `audio` with an object whose `currentTime` follows `performance.now()` to check scheduling.
+
 ## Google Sheet integration
 - Sheet tabs: `Players` (A = name), `Gifts` (A = nickname, B = real gift, C = from); row 1 is a header. Game writes `Standings`, `Results`, `Dice` (overwritten) and `Log` (appended).
 - Game calls the web app `/exec` URL: GET → `{players, gifts:[{nickname, real, from}]}`; POST (plain-text JSON body to avoid a CORS preflight, which Apps Script can't answer) → `{standings, results, dice, events}`.
