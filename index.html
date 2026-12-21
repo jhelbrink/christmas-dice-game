@@ -975,7 +975,7 @@ function standingsRows(game) {
   return [['Placering', 'Spelare', 'Julklappar', 'Julklappsnamn', 'Slag', 'Lyckoslag', 'Max julklappar', 'Stölder', 'Gånger bestulen'],
     ...ranked.map(p => [
       1 + ranked.findIndex(o => o.gifts.length === p.gifts.length), // ties share a rank
-      p.name, p.gifts.length, p.gifts.map(g => g.name).join('; '), p.rolls, p.hits, p.peak, p.steals, p.robbed,
+      p.name, p.gifts.length, p.gifts.map(g => g.name).join(', '), p.rolls, p.hits, p.peak, p.steals, p.robbed,
     ])];
 }
 
@@ -986,11 +986,15 @@ function giftRows(game) {
 }
 
 function exportCsv() {
-  // Quote every cell; prefix a ' on cells starting with = + - @ so spreadsheets don't run them as formulas.
-  const cell = v => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
-  const rows = [...standingsRows(s), [], ...giftRows(s)];
+  // Numbers stay bare so spreadsheets treat them as numbers. Text is quoted, and a ' goes in front of text
+  // starting with = + - @ so spreadsheets don't run it as a formula.
+  const cell = v => typeof v === 'number' ? v : `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+  const rows = [['Ställning'], ...standingsRows(s), [], ['Vem fick vad'], ...giftRows(s)];
+  // Semicolons + a UTF-8 BOM: what Swedish Excel expects (commas put everything in column A, and
+  // without the BOM å/ä/ö come out garbled). Google Sheets and Numbers read this too.
+  const csv = '\ufeff' + rows.map(r => r.map(cell).join(';')).join('\r\n');
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   a.download = `julklappsspelet-resultat-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
