@@ -2,16 +2,19 @@
 
 Browser party game: players roll a die to claim gifts (Round 1), then steal them from each other until a hidden timer rings (Round 2).
 
+## Language
+All player-facing text (UI, messages, CSV/sheet column headers, sample data) is **Swedish**. Code, comments, identifiers, sheet tab names (`Players`, `Gifts`, ...), `Code.gs` and this file stay **English**. Swedish possessives use `genitive()` ("Annas tur", "Klaus tur").
+
 ## Files
 - `index.html`: the whole game (HTML + CSS + JS, no build, no dependencies). Open it directly in a browser.
 - `google-sheets/Code.gs`: optional Apps Script that loads players/gifts from a Google Sheet and saves results back. Pasted into the sheet's Apps Script editor by the user; changes need **Deploy → Manage deployments → New version** before they take effect.
 
 ## Rules as implemented
-- Winning numbers are configurable at setup (default 1 and 6). A "lucky" roll = any roll on a winning number.
-- Round 1: winning roll → player picks a gift from the center pile. Ends when the pile is empty; "Start Round 2" is a manual click (intermission).
+- Winning numbers are configurable at setup (default 1 and 6). A "lucky" roll (lyckoslag) = any roll on a winning number.
+- Round 1: winning roll → player picks a gift from the center pile. Ends when the pile is empty; "Starta runda 2" is a manual click (intermission).
 - Round 2: random hidden timer between min/max minutes. Winning roll → player clicks a gift on another player's card to steal it. If nobody else has gifts, nothing happens.
 - Timer ringing stops the game immediately, even mid-roll (the pending roll result is dropped).
-- Gifts have a **nickname** (only thing shown during play), a **real name** and a **from** (giver). Real names/givers are revealed only via the "Reveal the gifts" button after game over. Never render `real`/`from` before `s.revealed`.
+- Gifts have a **nickname** (only thing shown during play), a **real name** and a **from** (giver). Real names/givers are revealed only via the "Avslöja julklapparna" button after game over. Never render `real`/`from` before `s.revealed`.
 
 ## Code structure (index.html script)
 - One global game state `s` (null in setup). Players: `{name, gifts[], rolls, hits, steals, robbed, peak}`. Gifts: `{name, real, from, stolen, green}`; `name` is the nickname.
@@ -20,12 +23,12 @@ Browser party game: players roll a die to claim gifts (Round 1), then steal them
 - `say(text)` sets the message line and appends to `s.log` (last 6, shown as recent events) and `s.events` (full list, synced to the sheet Log tab).
 - Duplicate player names are auto-numbered at start ("Puzzle", "Puzzle 2").
 - `standingsRows()` and `giftRows()` are the single source for the CSV export, the reveal table and the sheet sync.
-- Tabs: Game (`#game`) and Insights (`#statsSection`); `showTab()` switches, and a pending pick forces the Game tab.
+- Tabs: Spel (`#game`) and Statistik (`#statsSection`); `showTab()` switches, and a pending pick forces the Game tab.
 
 ## Google Sheet integration
 - Sheet tabs: `Players` (A = name), `Gifts` (A = nickname, B = real gift, C = from); row 1 is a header. Game writes `Standings`, `Results`, `Dice` (overwritten) and `Log` (appended).
 - Game calls the web app `/exec` URL: GET → `{players, gifts:[{nickname, real, from}]}`; POST (plain-text JSON body to avoid a CORS preflight, which Apps Script can't answer) → `{standings, results, dice, events}`.
-- Saves are throttled to every 2 s, flushed on game over and on "Back to setup", retried every 5 s on failure while that game is active. `s.sent` tracks which events were already sent.
+- Saves are throttled to every 2 s, flushed on game over and on "Tillbaka till start", retried every 5 s on failure while that game is active. `s.sent` tracks which events were already sent.
 - Sheet-loaded gift details live in `sheetGifts`; the setup textarea only shows nicknames and is read-only until the URL changes.
 - Deployment is "Anyone" access (needed for a local file to call it). `@OnlyCurrentDoc` limits the script to that one sheet. A secret-token check was discussed but not built yet.
 
