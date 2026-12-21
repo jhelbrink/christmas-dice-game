@@ -33,7 +33,10 @@ All player-facing text (UI, messages, CSV/sheet column headers, sample data) is 
 - Deployment is "Anyone" access (needed for a local file to call it). `@OnlyCurrentDoc` limits the script to that one sheet. A secret-token check was discussed but not built yet.
 
 ## Design decisions (user feedback, keep these)
-- Layout must not shift during play: gifts keep one size (picking only adds a glow), message/log/turn areas reserve space, the Round 1 pile height is locked. Check this when adding UI.
+- Two themes, picked under Inställningar → Utseende and saved in `localStorage` (`christmasDiceTheme`, default `retro`). Each is a complete `<style>` block (`#classicTheme`, `#retroTheme`); `setTheme()` in `<head>` enables one via its `media` attribute before first paint. Markup and JS are shared, so **any new class needs rules in both blocks**.
+  - Classic: soft glassy panels on green, rounded shapes, glows, smooth motion, emoji in the title.
+  - Retro 8-bit: same greens, NES-like palette in its `:root`, no border-radius, hard offset shadows, stepped animations (`steps()`), square pixel snow, pixel-art tree/present in the title (drawn from the `ART` maps). Fonts `Press Start 2P` (headings/buttons) and `VT323` (body) load from Google Fonts and fall back to monospace offline.
+- Layout must not shift during play: gifts keep one size (picking only adds a blinking border), message/log/turn areas reserve space, the Round 1 pile height is locked. Check this when adding UI.
 - Fire effect only on a **sole** Round 2 leader (no fire on a shared lead). Flames use `--t` (set to `-performance.now()` on each render) so animations don't restart when the board is redrawn; reuse that trick for any looping animation inside re-rendered markup.
 - Removed on request, don't re-add: time-based insights (longest hold, gift time), and player cards growing with gift count.
 - Long names: player names ellipsize; gift names wrap to 2 lines then ellipsize, with full name in `title`.

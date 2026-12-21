@@ -4,7 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>🎄 Julklappsspelet</title>
-<style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- shortcut: pixel fonts load from Google Fonts; offline the game falls back to monospace. Self-host the files if it must work offline. -->
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style id="classicTheme" media="not all">
+  /* Classic theme: soft glassy panels on a green night, rounded shapes, smooth motion. */
   :root { --red: #d62839; --gold: #ffd166; --green: #1b5e46; --dark: #0b2b20; }
   * { box-sizing: border-box; }
   body {
@@ -14,6 +19,7 @@
   main { max-width: 1200px; margin: auto; position: relative; z-index: 1; }
   h1 { text-align: center; font-family: Georgia, serif; font-size: 2.6rem; margin: .5rem 0 1rem;
        text-shadow: 0 0 12px rgba(255, 209, 102, .6); }
+  .px { display: none; }
   h2 { margin-top: 0; font-family: Georgia, serif; }
   section {
     background: rgba(255, 255, 255, .08); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, .15);
@@ -43,6 +49,7 @@
     background: rgba(255, 255, 255, .12); font-weight: 700; font-size: 1.2rem; transition: .15s;
   }
   .nums input:checked + span { background: var(--gold); color: #4a3200; box-shadow: 0 0 10px var(--gold); }
+  .themes span { width: auto; padding: 0 1rem; font-size: 1rem; }
   #auto[aria-pressed=true] { background: rgba(255, 209, 102, .25); outline: 2px solid var(--gold); }
   .actions { display: flex; gap: .6rem; justify-content: center; flex-wrap: wrap; }
 
@@ -217,10 +224,231 @@
   @keyframes wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-1deg); } 75% { transform: rotate(1deg); } }
   @media (prefers-reduced-motion: reduce) { *, .cube { animation: none !important; transition: none !important; } }
 </style>
+<style id="retroTheme">
+  /* 8-bit Christmas: a small NES-like palette, hard pixel edges, no blur/gradients/rounding, stepped motion. */
+  :root {
+    --night: #0b2b20; --panel: #0f3d2e; --ink: #fcfcfc; --muted: #a8d8c0; --line: #2e7d5b; --black: #000;
+    --red: #d82800; --green: #00a800; --gold: #fcbc3c; --orange: #fc7400; --yellow: #fcfc54;
+    --pixel: 'Press Start 2P', monospace; --body: 'VT323', monospace;
+  }
+  * { box-sizing: border-box; border-radius: 0 !important; }
+  body {
+    font-family: var(--body); font-size: 1.35rem; line-height: 1.25; color: var(--ink); margin: 0; padding: 1rem; min-height: 100vh;
+    overflow-x: hidden; -webkit-font-smoothing: none; font-smooth: never;
+    /* night sky that fades into a snowy ground in hard bands */
+    background: linear-gradient(var(--night) 0 70%, #103a2b 70% 80%, #154a37 80% 90%, #1b5e46 90%) fixed;
+  }
+  main { max-width: 1200px; margin: auto; position: relative; z-index: 1; }
+  h1 {
+    display: flex; align-items: flex-end; justify-content: center; gap: 1.2rem; margin: .8rem 0 1.4rem;
+    font: 400 clamp(1rem, 4.6vw, 2.4rem)/1 var(--pixel); text-shadow: 4px 4px 0 var(--red), 8px 8px 0 var(--black);
+  }
+  h2, h3 { font-family: var(--pixel); font-weight: 400; line-height: 1.4; }
+  h2 { font-size: 1rem; margin-top: 0; color: var(--gold); }
+  h3 { font-size: .75rem; color: var(--muted); }
+  .px { display: block; position: relative; flex-shrink: 0; }
+  .emo { display: none; }
+  .px i { position: absolute; left: 0; top: 0; }
+  /* RPG dialog-box panels */
+  section {
+    background: var(--panel); border: 4px solid var(--ink); box-shadow: 0 0 0 4px var(--black), 8px 8px 0 4px var(--black);
+    padding: 1.2rem; margin: 0 4px 1.6rem;
+  }
+  label { font-family: var(--body); }
+  textarea, input[type=number], input[type=url] {
+    font: inherit; border: 3px solid var(--line); background: var(--black); color: var(--ink); padding: .4rem .6rem;
+  }
+  textarea:focus, input:focus { outline: none; border-color: var(--gold); }
+  textarea { width: 100%; min-height: 8rem; margin-top: .3rem; resize: vertical; }
+  textarea[readonly] { color: var(--muted); }
+  button {
+    font: .7rem/1.4 var(--pixel); padding: .9rem 1.1rem; border: 0; cursor: pointer; color: var(--ink); background: var(--red);
+    box-shadow: inset -4px -4px 0 rgba(0, 0, 0, .4), inset 4px 4px 0 rgba(255, 255, 255, .3), 0 0 0 4px var(--black);
+    margin: 4px;
+  }
+  button:hover:not(:disabled) { filter: brightness(1.15); }
+  button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: inset 4px 4px 0 rgba(0, 0, 0, .4), 0 0 0 4px var(--black); }
+  button:focus-visible { outline: 4px solid var(--gold); outline-offset: 4px; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.secondary { background: var(--line); }
+  button.gold { background: var(--gold); color: var(--black); }
+  .row { display: flex; gap: 1rem; flex-wrap: wrap; }
+  .row > * { flex: 1; min-width: 220px; }
+  small { font-size: 1.1rem; color: var(--muted); }
+  code { font-family: var(--body); color: var(--gold); }
+  .nums { display: flex; gap: .6rem; margin: .5rem 4px 1rem; }
+  .nums input { display: none; }
+  .nums span {
+    display: grid; place-items: center; width: 2.8rem; height: 2.8rem; cursor: pointer; font: 1rem var(--pixel);
+    background: var(--black); border: 3px solid var(--line);
+  }
+  .nums input:checked + span { background: var(--gold); color: var(--black); border-color: var(--ink); }
+  .themes span { width: auto; padding: 0 1rem; font-size: .6rem; }
+  #auto[aria-pressed=true] { background: var(--green); }
+  .actions { display: flex; gap: .4rem; justify-content: center; flex-wrap: wrap; }
+
+  /* Board: die on the left, player cards on the right so steals never need scrolling */
+  .play { display: grid; grid-template-columns: minmax(320px, 1fr) 1.3fr; gap: 1.5rem; align-items: start; }
+  @media (max-width: 800px) { .play { grid-template-columns: 1fr; } }
+  .board { display: flex; flex-direction: column; align-items: center; gap: .8rem; }
+  #results { grid-column: 1 / -1; }
+  #results th, #results td { text-align: left; }
+  #results td:nth-child(3) { color: var(--gold); }
+  #log { list-style: none; margin: 0; padding: 0; width: 100%; max-width: 400px; font-size: 1.15rem; min-height: 9rem; }
+  #log li { padding: .1rem .6rem; border-left: 4px solid var(--line); color: var(--muted); }
+  #log li:first-child { color: var(--ink); border-color: var(--gold); }
+  #timesUp { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; cursor: pointer; text-align: center;
+             background: var(--red); animation: pop .4s steps(4); }
+  #timesUp b { display: block; font: 400 clamp(1.6rem, 7vw, 4.5rem)/1.3 var(--pixel); text-shadow: 6px 6px 0 var(--black);
+               animation: blink .5s steps(1) 8; }
+  #timesUp p { font-size: 1.6rem; }
+  #intermission { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; padding: 1rem;
+                  background: rgba(12, 12, 44, .85); animation: pop .4s steps(4); }
+  #intermission > div { width: min(100%, 700px); max-height: 92vh; overflow: auto; padding: 1.5rem;
+                        background: var(--panel); border: 4px solid var(--ink); box-shadow: 0 0 0 4px var(--black), 10px 10px 0 4px var(--black); }
+  #intermission h2 { text-align: center; }
+  #intermission h3 { margin: 1.2rem 0 .5rem; }
+  #intermission th, #intermission td { text-align: left; vertical-align: top; }
+  #intermission td:first-child, #intermission th:first-child { width: 2.5rem; }
+  #intermission .rules { padding-left: 1.4rem; margin: 0; list-style: square; }
+  #status { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: center; }
+  .pill { font: .6rem/1 var(--pixel); background: var(--black); border: 3px solid var(--line); padding: .55rem .7rem; }
+  #hourglass { animation: blink 1s steps(1) infinite; }
+  #turn { font: .8rem/1.6 var(--pixel); color: var(--gold); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #msg { text-align: center; font-size: 1.6rem; min-height: 2.6em; display: flex; align-items: center; justify-content: center; }
+  #msg.pop { animation: pop .3s steps(3); }
+  #sheetStatus { font-size: 1.1rem; }
+
+  /* 3D die with pixel faces; it tumbles in visible steps, like a low-frame-rate sprite */
+  .scene { width: 104px; height: 104px; perspective: 600px; margin: .8rem; cursor: pointer; }
+  .cube { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; transition: transform 1s steps(10, end); }
+  .scene.rolling { animation: hop 1s steps(8); }
+  .face {
+    position: absolute; inset: 0; background: var(--ink); border: 4px solid var(--black); display: grid; padding: 12px;
+    grid-template: repeat(3, 1fr) / repeat(3, 1fr); box-shadow: inset -6px -6px 0 #c8c8d8;
+  }
+  .face i { width: 18px; height: 18px; margin: auto; visibility: hidden; background: var(--black); }
+  .face i.on { visibility: visible; }
+  .face.f1 i.on { background: var(--red); width: 26px; height: 26px; }
+  .f1 { transform: translateZ(52px); }
+  .f6 { transform: rotateY(180deg) translateZ(52px); }
+  .f3 { transform: rotateY(90deg) translateZ(52px); }
+  .f4 { transform: rotateY(-90deg) translateZ(52px); }
+  .f2 { transform: rotateX(90deg) translateZ(52px); }
+  .f5 { transform: rotateX(-90deg) translateZ(52px); }
+  .scene.win .face { border-color: var(--gold); }
+
+  /* Players */
+  .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1.8rem 1rem; padding-top: 1.6rem; }
+  .player { position: relative; background: var(--black); padding: .7rem; border: 4px solid var(--line); }
+  .player h3 { margin: 0 0 .6rem; display: flex; justify-content: space-between; align-items: center; gap: .5rem;
+               font: .65rem/1.5 var(--pixel); color: var(--ink); }
+  .player h3 span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .player.current { border-color: var(--gold); }
+  .player.current h3 span:first-child::before { content: '▶ '; color: var(--gold); animation: blink .6s steps(1) infinite; }
+  .player.winner { border-color: var(--gold); background: #2c2400; }
+  .count { flex-shrink: 0; background: var(--red); padding: .3rem .4rem; font-size: .6rem; }
+  /* Round 2 leader is on fire: pixel flame columns that flicker in steps, plus square embers.
+     --t (set on each render) keeps every animation's phase continuous when the board is redrawn. */
+  .player.leader { animation: burn .5s steps(1) var(--t) infinite; }
+  .player.leader.stealable { animation: burn .5s steps(1) var(--t) infinite, shake .4s steps(2) infinite; }
+  .fire { position: absolute; left: 0; right: 0; bottom: 100%; height: 46px; pointer-events: none; }
+  .fire::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: var(--orange); }
+  .fire i {
+    position: absolute; bottom: 0; left: var(--x); width: var(--w); height: var(--h); margin-left: calc(var(--w) / -2);
+    transform-origin: 50% 100%;
+    background: linear-gradient(to top, var(--yellow) 0 30%, var(--orange) 30% 62%, var(--red) 62% 100%);
+    animation: lick var(--dur) steps(1) calc(var(--t) + var(--d)) infinite;
+  }
+  .fire b {
+    position: absolute; bottom: 8px; left: var(--x); width: 4px; height: 4px; background: var(--yellow); opacity: 0;
+    animation: ember var(--dur) steps(6) calc(var(--t) + var(--d)) infinite;
+  }
+  /* Each gift is a pixel present: flat paper, a gold ribbon band, black outline. */
+  .gift {
+    --paper: var(--red);
+    display: inline-flex; align-items: center; min-height: 40px; padding: 4px 10px 4px 28px; margin: 4px;
+    color: var(--ink); font-size: 1.25rem; text-shadow: 2px 2px 0 rgba(0, 0, 0, .5);
+    background: linear-gradient(90deg, transparent 10px, var(--gold) 10px 18px, transparent 18px), var(--paper);
+    border: 3px solid var(--black); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .3), inset 0 -3px 0 rgba(0, 0, 0, .3);
+  }
+  .gift.green { --paper: var(--green); }
+  /* Long names wrap to two lines inside the card, then end in "…" (full name in the tooltip). */
+  .gift { max-width: calc(100% - 8px); vertical-align: top; }
+  .center-pile .gift { max-width: 220px; }
+  .gift span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+               overflow-wrap: anywhere; line-height: 1.05; }
+  .gift.new { animation: drop .5s steps(5); }
+  .stealable { border-color: var(--red); animation: shake .4s steps(2) infinite; }
+  .stealable .gift, .center-pile.grabbable .gift { cursor: pointer; animation: pick .5s steps(1) infinite; }
+  .stealable .gift:hover, .center-pile.grabbable .gift:hover { transform: translateY(-4px); }
+  .center-pile { text-align: center; min-height: 2.4rem; max-width: 700px; }
+  .hidden { display: none !important; }
+
+  /* Tabs look like a game menu: the selected item is inverted and gets a cursor */
+  .tabs { display: flex; justify-content: center; gap: .4rem; margin: 0 auto 1.4rem; width: fit-content; }
+  .tabs button { background: var(--black); box-shadow: 0 0 0 4px var(--line); }
+  .tabs button[aria-selected=true] { background: var(--ink); color: var(--black); box-shadow: 0 0 0 4px var(--black); }
+  .tabs button[aria-selected=true]::before { content: '▶ '; }
+  #setup h2 { margin: 1.4rem 0 .7rem; }
+  .steps { padding-left: 1.6rem; max-width: 70ch; }
+  .steps li { margin-bottom: .3rem; }
+  .steps ul { margin: .2rem 0; padding-left: 1.2rem; list-style: square; }
+  #setupSummary { color: var(--muted); }
+  #setupSummary a { color: var(--gold); cursor: pointer; text-decoration: underline; }
+
+  /* Stats */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .8rem; margin: 1rem 0; }
+  .tile { background: var(--black); border: 3px solid var(--line); padding: .6rem .8rem; }
+  .tile small { display: block; }
+  .tile b { font: .8rem/1.6 var(--pixel); display: block; margin: .4rem 0 .2rem; color: var(--gold); }
+  .tile span { color: var(--muted); font-size: 1.1rem; }
+  .stats-row { display: flex; gap: 1.5rem; flex-wrap: wrap; align-items: flex-start; }
+  .stats-row > * { flex: 1; min-width: 260px; }
+  .chart { position: relative; display: flex; align-items: flex-end; gap: 4px; height: 160px;
+           border-bottom: 4px solid var(--ink); margin: 1.4rem 4.5rem 0 0; }
+  .bar { flex: 1; position: relative; height: 100%; display: flex; align-items: flex-end; }
+  .bar div { width: 100%; max-width: 36px; margin: auto auto 0; background: var(--muted); transition: height .4s steps(4); }
+  .bar.win div { background: var(--gold); }
+  .bar em { position: absolute; left: 0; right: 0; text-align: center; font-style: normal; font-size: 1.1rem; }
+  .bar:hover div { filter: brightness(1.2); }
+  .expected { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--ink); pointer-events: none; }
+  .expected span { position: absolute; left: 100%; padding-left: 6px; top: -.7rem; font-size: 1rem; color: var(--muted); }
+  .axis { display: flex; gap: 4px; margin-right: 4.5rem; }
+  .axis span { flex: 1; text-align: center; font: .6rem/2 var(--pixel); }
+  table { width: 100%; border-collapse: collapse; font-size: 1.2rem; }
+  th, td { padding: .3rem .4rem; text-align: right; border-bottom: 2px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  th { font: .55rem/1.6 var(--pixel); color: var(--muted); }
+
+  /* Square pixel snow */
+  .flake { position: fixed; top: -1rem; background: var(--ink); pointer-events: none; font-size: 0 !important;
+           animation: fall steps(48) infinite; } /* square pixels; the ❄ glyph is only for the classic theme */
+  @keyframes fall { to { transform: translateY(110vh); } }
+  @keyframes hop { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-56px); } 60% { transform: translateY(0); } 75% { transform: translateY(-12px); } }
+  @keyframes pop { 0% { transform: scale(.7); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  @keyframes drop { 0% { transform: translateY(-24px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  @keyframes blink { 50% { opacity: 0; } }
+  @keyframes shake { 50% { transform: translateX(2px); } }
+  @keyframes pick { 50% { border-color: var(--gold); } }
+  @keyframes burn { 0% { border-color: var(--orange); } 50% { border-color: var(--red); } }
+  @keyframes lick { 0% { transform: scaleY(.75); } 33% { transform: scaleY(1.1); } 66% { transform: scaleY(.9); } 100% { transform: scaleY(1.25); } }
+  @keyframes ember { 0% { transform: translate(0, 0); opacity: 1; } 100% { transform: translate(var(--drift), -48px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { *, .cube { animation: none !important; transition: none !important; } }
+</style>
+<script>
+  // Apply the saved theme before the page paints, so it doesn't flash the other one.
+  function setTheme(name) {
+    document.getElementById('classicTheme').media = name === 'classic' ? 'all' : 'not all';
+    document.getElementById('retroTheme').media = name === 'classic' ? 'not all' : 'all';
+    localStorage.setItem('christmasDiceTheme', name);
+  }
+  setTheme(localStorage.getItem('christmasDiceTheme') || 'retro');
+</script>
 </head>
 <body>
 <main>
-<h1>🎄 Julklappsspelet 🎁</h1>
+<h1><span class="px" data-art="tree" aria-hidden="true"></span><span class="emo">🎄 </span>Julklappsspelet<span class="emo"> 🎁</span><span class="px" data-art="gift" aria-hidden="true"></span></h1>
 
 <nav id="tabs" class="tabs hidden" role="tablist">
   <button role="tab" data-tab="play" aria-selected="true">🎲 Spel</button>
@@ -251,6 +479,12 @@ Hjärngympa | Pussel med 1000 bitar | Sara</textarea>
   </div>
 
   <div id="setupSettings" class="hidden">
+    <h2>🎨 Utseende</h2>
+    <div class="nums themes" id="themePick">
+      <label><input type="radio" name="theme" value="retro"><span>Retro 8-bit</span></label>
+      <label><input type="radio" name="theme" value="classic"><span>Klassisk</span></label>
+    </div>
+
     <h2>🎲 Tärning och timer</h2>
     <label>Vinnande tärningssiffror</label>
     <div class="nums" id="winNums"></div>
@@ -359,14 +593,28 @@ $('winNums').innerHTML = [1, 2, 3, 4, 5, 6].map(n =>
   `<label><input type="checkbox" value="${n}" ${n === 1 || n === 6 ? 'checked' : ''}><span>${n}</span></label>`).join('');
 $('cube').innerHTML = [1, 2, 3, 4, 5, 6].map(n =>
   `<div class="face f${n}">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(c => `<i class="${PIPS[n].includes(c) ? 'on' : ''}"></i>`).join('')}</div>`).join('');
-for (let i = 0; i < 30; i++) {
-  const f = document.createElement('div');
+for (let i = 0; i < 40; i++) {
+  const f = document.createElement('div'), size = [3, 4, 6][i % 3];
   f.className = 'flake';
   f.textContent = '❄';
-  f.style.cssText = `left:${Math.random() * 100}vw;font-size:${8 + Math.random() * 16}px;` +
+  f.style.cssText = `left:${Math.random() * 100}vw;width:${size}px;height:${size}px;font-size:${8 + Math.random() * 16}px;` +
     `animation-duration:${8 + Math.random() * 12}s;animation-delay:-${Math.random() * 20}s`;
   document.body.appendChild(f);
 }
+
+// Pixel art drawn with box-shadows: one shadow per character in the map, coloured by the legend.
+const ART = {
+  tree: ['.....Y.....', '....YYY....', '.....G.....', '....GGG....', '...GGRGG...', '..GGGGGGG..', '....GGG....',
+         '...GGGYGG..', '..GRGGGGGG.', '.GGGGGGGRGG', 'GGGGYGGGGGG', '....BBB....', '....BBB....'],
+  gift: ['..W...W..', '...W.W...', 'RRRRYRRRR', 'RRRRYRRRR', 'YYYYYYYYY', 'RRRRYRRRR', 'RRRRYRRRR', 'RRRRYRRRR'],
+};
+const ART_COLORS = { Y: '#fcbc3c', G: '#00a800', R: '#d82800', B: '#7c4c1c', W: '#fcfcfc' };
+document.querySelectorAll('.px').forEach(el => {
+  const rows = ART[el.dataset.art], px = 5, dots = [];
+  rows.forEach((row, y) => [...row].forEach((c, x) => ART_COLORS[c] && dots.push(`${x * px}px ${y * px}px ${ART_COLORS[c]}`)));
+  el.style.cssText = `width:${rows[0].length * px}px;height:${rows.length * px}px`;
+  el.innerHTML = `<i style="width:${px}px;height:${px}px;box-shadow:${dots.join(',')}"></i>`;
+});
 
 let s; // game state
 let spins = 0;
@@ -430,6 +678,8 @@ function updateSummary() {
 }
 $('setupSummary').addEventListener('click', e => e.target.dataset.setup && showSetupTab('settings'));
 $('setupSettings').addEventListener('input', updateSummary);
+$('themePick').addEventListener('change', e => setTheme(e.target.value));
+document.querySelector(`#themePick input[value="${localStorage.getItem('christmasDiceTheme') || 'retro'}"]`).checked = true;
 
 function showTab(name) {
   tab = name;
