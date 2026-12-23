@@ -136,7 +136,7 @@
     animation: ember var(--dur) ease-out calc(var(--t) + var(--d)) infinite;
   }
   .player.winner { border-color: var(--gold); background: rgba(255, 209, 102, .2); }
-  .player h3 { margin: 0 0 .5rem; display: flex; justify-content: space-between; gap: .5rem; font-size: 1.05rem; }
+  .player h3 { margin: 0 0 .5rem; display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: 1.35rem; }
   .player h3 span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .count { flex-shrink: 0; background: var(--red); border-radius: 999px; padding: 0 .55rem; font-size: .9rem; }
   /* Each gift is a little wrapped present: striped paper, a gold ribbon band, white tag text. */
@@ -349,7 +349,7 @@
   .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1.8rem 1rem; padding-top: 1.6rem; }
   .player { position: relative; background: var(--well); padding: .7rem; border: 4px solid var(--line); }
   .player h3 { margin: 0 0 .6rem; display: flex; justify-content: space-between; align-items: center; gap: .5rem;
-               font: .65rem/1.5 var(--pixel); color: var(--ink); }
+               font: .85rem/1.5 var(--pixel); color: var(--ink); }
   .player h3 span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .player.current { border-color: var(--gold); }
   .player.current h3 span:first-child::before { content: '▶ '; color: var(--gold); animation: blink .6s steps(1) infinite; }
