@@ -13,10 +13,10 @@
   :root { --red: #d62839; --gold: #ffd166; --green: #1b5e46; --dark: #0b2b20; }
   * { box-sizing: border-box; }
   body {
-    font-family: system-ui, sans-serif; color: #fff; margin: 0; padding: 1rem; min-height: 100vh;
+    font-family: system-ui, sans-serif; color: #fff; margin: 0; padding: 1rem;
     background: radial-gradient(ellipse at top, #1d6b50, var(--dark) 70%) fixed; overflow-x: hidden;
   }
-  main { max-width: 1200px; margin: auto; position: relative; z-index: 1; }
+  main { max-width: var(--main-w, 1200px); margin: auto; position: relative; z-index: 1; }
   h1 { text-align: center; font-family: Georgia, serif; font-size: 2.6rem; margin: .5rem 0 1rem;
        text-shadow: 0 0 12px rgba(255, 209, 102, .6); }
   .px { display: none; }
@@ -54,9 +54,9 @@
   .actions { display: flex; gap: .6rem; justify-content: center; flex-wrap: wrap; }
 
   /* Board: die on the left, player cards on the right so steals never need scrolling */
-  .play { display: grid; grid-template-columns: minmax(320px, 1fr) 1.3fr; gap: 1.5rem; align-items: start; }
+  .play { display: grid; grid-template-columns: minmax(320px, 520px) 1fr; gap: 1.5rem; align-items: start; }
   @media (max-width: 800px) { .play { grid-template-columns: 1fr; } }
-  .board { display: flex; flex-direction: column; align-items: center; gap: .8rem; }
+  .board { display: flex; flex-direction: column; align-items: center; gap: .6rem; }
   #results { grid-column: 1 / -1; }
   #results th, #results td { text-align: left; }
   #results td:nth-child(3) { font-weight: 700; color: var(--gold); }
@@ -109,7 +109,7 @@
   .scene.win .face { box-shadow: inset 0 0 12px rgba(0, 0, 0, .25), 0 0 25px var(--gold); }
 
   /* Players */
-  .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1.8rem .8rem; padding-top: 1.6rem; }
+  .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1.8rem .8rem; padding-top: 1.6rem; }
   .player {
     background: rgba(0, 0, 0, .25); border-radius: 12px; padding: .8rem; border: 2px solid transparent;
     transition: transform .2s, border-color .2s;
@@ -240,12 +240,12 @@
   }
   * { box-sizing: border-box; border-radius: 0 !important; }
   body {
-    font-family: var(--body); font-size: 1.35rem; line-height: 1.25; color: var(--ink); margin: 0; padding: 1rem; min-height: 100vh;
+    font-family: var(--body); font-size: 1.35rem; line-height: 1.25; color: var(--ink); margin: 0; padding: 1rem;
     overflow-x: hidden; -webkit-font-smoothing: none; font-smooth: never;
     /* night sky that fades into a snowy ground in hard bands */
     background: linear-gradient(var(--night) 0 70%, #103a2b 70% 80%, #154a37 80% 90%, #1b5e46 90%) fixed;
   }
-  main { max-width: 1200px; margin: auto; position: relative; z-index: 1; }
+  main { max-width: var(--main-w, 1200px); margin: auto; position: relative; z-index: 1; }
   h1 {
     display: flex; align-items: flex-end; justify-content: center; gap: 1.2rem; margin: .8rem 0 1.4rem;
     font: 400 clamp(1rem, 4.6vw, 2.4rem)/1 var(--pixel); text-shadow: 4px 4px 0 var(--red), 8px 8px 0 var(--black);
@@ -295,9 +295,9 @@
   .actions { display: flex; gap: .4rem; justify-content: center; flex-wrap: wrap; }
 
   /* Board: die on the left, player cards on the right so steals never need scrolling */
-  .play { display: grid; grid-template-columns: minmax(320px, 1fr) 1.3fr; gap: 1.5rem; align-items: start; }
+  .play { display: grid; grid-template-columns: minmax(320px, 520px) 1fr; gap: 1.5rem; align-items: start; }
   @media (max-width: 800px) { .play { grid-template-columns: 1fr; } }
-  .board { display: flex; flex-direction: column; align-items: center; gap: .8rem; }
+  .board { display: flex; flex-direction: column; align-items: center; gap: .6rem; }
   #results { grid-column: 1 / -1; }
   #results th, #results td { text-align: left; }
   #results td:nth-child(3) { color: var(--gold); }
@@ -346,7 +346,7 @@
   .scene.win .face { border-color: var(--gold); }
 
   /* Players */
-  .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1.8rem 1rem; padding-top: 1.6rem; }
+  .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1.8rem 1rem; padding-top: 1.6rem; }
   .player { position: relative; background: var(--well); padding: .7rem; border: 4px solid var(--line); }
   .player h3 { margin: 0 0 .6rem; display: flex; justify-content: space-between; align-items: center; gap: .5rem;
                font: .65rem/1.5 var(--pixel); color: var(--ink); }
@@ -458,6 +458,16 @@
     localStorage.setItem('christmasDiceTheme', name);
   }
   setTheme(localStorage.getItem('christmasDiceTheme') || 'retro');
+
+  // Big screens: scale the whole page up (like browser zoom) as far as it fits without scrolling,
+  // and let the layout use the extra width. Only recalculated on resize, so nothing jumps during play.
+  function fitToScreen() {
+    const z = Math.min(2.5, Math.max(1, Math.min(innerWidth / 1260, innerHeight / 1010)));
+    document.documentElement.style.zoom = z;
+    document.documentElement.style.setProperty('--main-w', Math.min(1700, innerWidth / z - 48) + 'px');
+  }
+  fitToScreen();
+  addEventListener('resize', fitToScreen);
 </script>
 </head>
 <body>
