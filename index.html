@@ -641,8 +641,10 @@ const FIRE = '<div class="fire">' +
     `--dur:${1.4 + (i * 3) % 4 * 0.25}s;--d:-${(i * 0.37).toFixed(2)}s"></b>`).join('') + '</div>';
 const SHOW = { 1: [0, 0], 2: [-90, 0], 3: [0, -90], 4: [0, 90], 5: [90, 0], 6: [0, 180] };
 
-$('winNums').innerHTML = [1, 2, 3, 4, 5, 6].map(n =>
-  `<label><input type="checkbox" value="${n}" ${n === 1 || n === 6 ? 'checked' : ''}><span>${n}</span></label>`).join('');
+const numBoxes = wins => [1, 2, 3, 4, 5, 6].map(n =>
+  `<label><input type="checkbox" value="${n}" ${wins.includes(n) ? 'checked' : ''}><span>${n}</span></label>`).join('');
+const checkedNums = id => [...document.querySelectorAll(`#${id} input:checked`)].map(i => +i.value);
+$('winNums').innerHTML = numBoxes([1, 6]);
 $('cube').innerHTML = [1, 2, 3, 4, 5, 6].map(n =>
   `<div class="face f${n}">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(c => `<i class="${PIPS[n].includes(c) ? 'on' : ''}"></i>`).join('')}</div>`).join('');
 for (let i = 0; i < 40; i++) {
@@ -696,14 +698,14 @@ function start() {
     used.add(name);
     return name;
   });
-  const wins = [...document.querySelectorAll('#winNums input:checked')].map(i => +i.value);
+  const wins = checkedNums('winNums');
   const tMin = +$('tMin').value, tMax = +$('tMax').value;
   if (players.length < 2) return alert('Det behövs minst 2 spelare.');
   if (!gifts.length) return alert('Det behövs minst 1 julklapp.');
   if (!wins.length) return alert('Välj minst en vinnande siffra.');
   if (!(tMin > 0 && tMax >= tMin)) return alert('Timer: min måste vara större än 0 och max minst lika stor som min.');
   s = { players: players.map(name => ({ name, gifts: [], rolls: 0, hits: 0, steals: 0, robbed: 0, peak: 0 })),
-        center: gifts.map((g, i) => ({ ...g, stolen: 0, green: i % 2 === 1 })), revealed: false, wins, tMin, tMax, faces: [0, 0, 0, 0, 0, 0],
+        center: gifts.map((g, i) => ({ ...g, stolen: 0, green: i % 2 === 1 })), revealed: false, wins, winsR1: wins, expHits: 0, tMin, tMax, faces: [0, 0, 0, 0, 0, 0],
         round: 1, turn: 0, log: [], events: [], sent: 0,
         sheet: $('sheetUrl').value.trim() || null, gameId: new Date().toLocaleString(), stealing: false, grabbing: false, rolling: false, over: false, timer: null, last: null };
   audio ??= new AudioContext(); // created on this click so the browser allows the end-of-game bell
@@ -732,7 +734,7 @@ $('setupTabs').addEventListener('click', e => e.target.dataset.setup && showSetu
 
 // One line on "Nytt spel" showing the current settings, so nobody has to open the settings tab to check them.
 function updateSummary() {
-  const wins = [...document.querySelectorAll('#winNums input:checked')].map(i => i.value);
+  const wins = checkedNums('winNums');
   const sheet = sheetGifts ? 'kopplat' : $('sheetUrl').value.trim() ? 'länk ifylld, inte hämtad' : 'inte kopplat';
   $('setupSummary').innerHTML = `Vinnande siffror: ${wins.join(', ') || 'inga'} · Timer: ${esc($('tMin').value)}–${esc($('tMax').value)} min · ` +
     `Kalkylark: ${sheet}. <a data-setup="settings">Ändra under Inställningar</a>`;
@@ -903,7 +905,7 @@ function renderStats() {
   const lucky = top(s.players, p => (p.rolls ? p.hits / p.rolls : -1));
   const tile = (label, value, sub = '') => `<div class="tile"><small>${label}</small><b>${value}</b><span>${sub}</span></div>`;
   $('tiles').innerHTML = [
-    tile('🎲 Antal slag', total, `${hits} lyckoslag (${total ? Math.round(100 * hits / total) : 0}% · väntat ${Math.round(100 * s.wins.length / 6)}%)`),
+    tile('🎲 Antal slag', total, `${hits} lyckoslag (${total ? Math.round(100 * hits / total) : 0}% · väntat ${total ? Math.round(100 * s.expHits / total) : Math.round(100 * s.wins.length / 6)}%)`),
     tile('🎁 Flest julklappar nu', most ? ties(most, p => p.gifts.length) : '—', most ? `${most} julklapp${most > 1 ? 'ar' : ''}` : ''),
     tile('🍀 Mest tur', lucky.rolls ? esc(lucky.name) : '—', lucky.rolls ? `${lucky.hits}/${lucky.rolls} lyckoslag` : ''),
     tile('😈 Största tjuven', thief.steals ? esc(thief.name) : '—', thief.steals ? `${thief.steals} stöld${thief.steals > 1 ? 'er' : ''}` : ''),
@@ -950,6 +952,7 @@ function land(n) {
   const p = s.players[s.turn];
   s.faces[n - 1]++;
   p.rolls++;
+  s.expHits += s.wins.length / 6; // expected lucky rolls, since the winning numbers can change for Round 2
   if (!s.wins.includes(n)) {
     say(`${p.name} slog ${n}. Inget händer.`);
     return next();
@@ -972,7 +975,6 @@ function land(n) {
 function showIntermission() {
   const ranked = [...s.players].sort((a, b) => b.gifts.length - a.gifts.length);
   const rolls = s.faces.reduce((a, b) => a + b, 0), hits = s.players.reduce((a, p) => a + p.hits, 0);
-  const wins = s.wins.join(' eller ');
   $('intBody').innerHTML = `
     <h3>🏅 Ställning efter runda 1</h3>
     <table><tr><th>#</th><th>Spelare</th><th>Julklappar</th></tr>${ranked.map(p =>
@@ -980,14 +982,17 @@ function showIntermission() {
        <td>${p.gifts.map(g => `<span class="gift${g.green ? ' green' : ''}" title="${esc(g.name)}"><span>${esc(g.name)}</span></span>`).join('') || '—'}</td></tr>`).join('')}
     </table>
     <p><small>Runda 1 tog ${rolls} slag, varav ${hits} lyckoslag.</small></p>
+    <h3>🎯 Vinnande siffror i runda 2</h3>
+    <div class="nums" id="winNums2">${numBoxes(s.wins)}</div>
     <h3>😈 Så går runda 2 till</h3>
     <ul class="rules">
-      <li>Slå ${wins} och <b>stjäl en julklapp</b> från vilken annan spelare som helst.</li>
+      <li>Slå <span id="r2Wins">${s.wins.join(' eller ')}</span> och <b>stjäl en julklapp</b> från vilken annan spelare som helst.</li>
       <li>Andra siffror: inget händer, tärningen går vidare direkt. Slå så snabbt ni kan!</li>
       <li>En <b>dold timer</b> ringer någon gång mellan ${s.tMin.toLocaleString('sv-SE')} och ${s.tMax.toLocaleString('sv-SE')} minuter. Ingen vet när.</li>
       <li>När den ringer får ingen slå igen. Är tärningen redan kastad räknas slaget, och blir det ett lyckoslag får spelaren stjäla en sista gång. Sedan är spelet slut och ni behåller det som ligger framför er.</li>
       <li>Efteråt avslöjas vad julklapparna egentligen är och vem de kommer från.</li>
     </ul>`;
+  $('winNums2').onchange = () => { $('r2Wins').textContent = checkedNums('winNums2').join(' eller ') || '–'; };
   $('intermission').classList.remove('hidden');
   $('round2').focus();
 }
@@ -1002,6 +1007,9 @@ function endGame() {
 }
 
 function startRound2() {
+  const wins = checkedNums('winNums2');
+  if (!wins.length) return alert('Välj minst en vinnande siffra.');
+  s.wins = wins;
   s.round = 2;
   $('center').style.minHeight = '';
   $('intermission').classList.add('hidden');
@@ -1017,7 +1025,7 @@ function startRound2() {
       render();
     } else endGame();
   }, ms);
-  say('Den hemliga timern tickar… slå snabbt!');
+  say('Den hemliga timern tickar… slå ' + s.wins.join(' eller ') + ' för att stjäla!');
   render();
 }
 
@@ -1157,8 +1165,9 @@ async function syncSheet(game) {
   if (syncing) return (syncAgain = true);
   syncing = true;
   const events = game.events.slice(game.sent);
-  const dice = [['Sida', 'Antal slag', 'Vinnande siffra'],
-    ...game.faces.map((c, i) => [i + 1, c, game.wins.includes(i + 1) ? 'ja' : 'nej'])];
+  const won = (wins, i) => (wins.includes(i + 1) ? 'ja' : 'nej');
+  const dice = [['Sida', 'Antal slag', 'Vinnande siffra runda 1', 'Vinnande siffra runda 2'],
+    ...game.faces.map((c, i) => [i + 1, c, won(game.winsR1, i), game.round === 2 ? won(game.wins, i) : ''])];
   try {
     // A plain-text body keeps this a "simple" request, which Apps Script accepts without a CORS preflight.
     const res = await fetch(game.sheet, { method: 'POST', body: JSON.stringify({ standings: standingsRows(game), results: giftRows(game), dice, events }) });
